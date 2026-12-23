@@ -18,7 +18,8 @@ If documents conflict, do not silently choose one. Record the conflict in `docs/
 
 ## Language policy
 
-- Repository technical documents are maintained in English only.
+- Repository technical documents in `docs/` are maintained in English only.
+- The root `README.md` is a user-facing document and is maintained in Japanese, following the format of the sibling WhiteRoom repository.
 - Code, identifiers, comments, commit messages, and technical documentation should be in English unless there is a specific reason not to.
 - User-facing UI text may be Japanese.
 - Preserve important Japanese product terms in the glossary in `docs/SPEC.md` when translation could lose nuance.

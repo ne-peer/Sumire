@@ -1,78 +1,97 @@
-# UFOTW CSV Local Generator
+<div>
+   <h1 align="center">Sumire</h1>
+   <p align="center">ローカル音声ファイルからUFOTW用CSVを生成するWebアプリ<br>
+        <sub>A local web app that generates UFOTW CSV files from audio files.</sub></p>
+</div>
 
-A local web application for generating UFOSA-compatible CSV files for UFOTW from local audio files. All audio decoding, analysis, editing, and CSV generation stay local in the browser.
+&nbsp;
 
-## Current Status
+## ライセンスについて
 
-The local MVP is implemented through Stage 6: local audio analysis, motion generation, waveform/block editing, CSV export, project JSON export/import, settings persistence, and final validation are available. See [`docs/STATE.md`](docs/STATE.md) and [`docs/IMPLEMENTATION_PLAN.md`](docs/IMPLEMENTATION_PLAN.md) for details.
+このアプリは **MITライセンス** のもとで公開されているフリーソフトウェアです。
+アプリ本体の機能は、以下の条件の範囲でどなたでも自由にご利用いただけます。
 
-## Usage
+### ✅ できること（利用許可）
 
-1. Start the app with `npm run dev`.
-2. Choose or drag a local WAV, MP3, FLAC, M4A, OGG, AAC, or Opus file into the loader.
-3. Review the default 30% stop / 30% normal / 40% finish blocks.
-4. Drag block boundaries, split or merge blocks, change block types, or drag over the waveform and convert a range to a stop block.
-5. Adjust thresholds in the number/text inputs. Invalid values are shown as warnings and are not used for export.
-6. Review the speed curve and motion statistics.
-7. Export a UFOSA-compatible CSV. The file name uses `<audio basename><configured suffix>.csv`; the initial suffix is `_UFO`.
-8. Export project JSON with the project button. Import the JSON again, then load the matching audio file to restore blocks and settings, or import it while the matching audio is already loaded.
+このアプリには音声ファイルやCSVなどのコンテンツは一切含まれていません。あなたが用意した音声ファイルや、生成したCSVの権利は、すべてあなたに帰属します。
 
-All audio loading, decoding, analysis, editing, and project processing stay in the browser. No audio or project data is uploaded.
+* **商用利用：** このアプリを商用作品や有料コンテンツの制作に利用したり、アプリを同梱して配布したりできます。
+* **SNSへの公開：** アプリを使用している様子をスクリーンショットや動画でSNS（X/YouTube等）に投稿・配信できます。
+* **個人利用・改変：** 趣味の範囲での利用や、プログラムを自分好みに作り変えることができます。
 
-CSV output is headerless `time,direction,speed`, uses 100 ms units, and ends with a stop row. Export is blocked when motion or settings validation fails.
+### ⚠️ お約束（免責事項）
 
-## Requirements
+* **自己責任での利用：** このアプリを使用したことで発生したいかなるトラブルや損害（データの破損、PCの不具合、生成内容に関する権利侵害など）について、制作者は一切の責任を負いません。
+* **素材の権利：** アプリ内で読み込む音声ファイルなどの著作権は、利用者自身で管理してください。万が一、読み込んだ素材に関して第三者との間で紛争が生じた場合も、制作者は関与いたしません。
+* **保証の欠如：** アプリは「現状渡し」で提供されます。将来的なアップデートや、特定の環境での動作、バグの修正を保証するものではないことをご了承ください。
 
-- Node.js (tested with v24)
-- npm
+詳しくは [LICENSE](LICENSE) をご覧ください。
 
-## Commands
+## 使い方
+
+Sumireは、ローカルにある音声ファイルを解析し、UFOTWで使用するUFOSA互換CSVを生成するWebアプリです。
+音声ファイルの読み込み、解析、編集、CSV生成はすべてブラウザ内で行われ、音声やプロジェクトデータが外部へ送信されることはありません。
+
+### 起動方法
+
+必要なものは Node.js と npm です。
 
 ```bash
-# Install dependencies
+npm install
+npm run dev
+```
+
+コマンドを実行すると開発サーバーが起動します。表示されたURLをブラウザで開いてください。
+
+### CSVの生成
+
+1. 音声ファイルをドラッグ＆ドロップするか、「ファイルを選択」から読み込みます。
+   * 対応形式：WAV、MP3、FLAC、M4A、OGG、AAC、Opus
+2. 読み込み直後は、前半30%が「停止」、中盤30%が「通常」、残り40%が「フィニッシュ」のブロックになります。
+3. ブロック境界をドラッグしたり、ブロックの分割・結合・削除・種別変更を行ったりして、音声の内容に合わせて調整します。
+   * 波形上をドラッグして範囲を選択し、その範囲を停止ブロックへ変換することもできます。
+4. 必要に応じて、無音判定や方向維持時間、休憩、速度などの設定を変更します。
+5. 波形、生成速度曲線、統計、CSV検証結果を確認します。
+6. 「CSVを書き出す」を押すと、UFOSA互換CSVがダウンロードされます。
+   * ファイル名は `<音声ファイル名><出力サフィックス>.csv` です。
+   * 出力サフィックスの初期値は `_UFO` です。
+
+生成されるCSVはヘッダーなしの `time,direction,speed` 形式で、時間の単位は100msです。
+左右の動きは同じ内容になります。
+
+### プロジェクトの保存と読み込み
+
+「プロジェクトを書き出す」を押すと、音声ファイル名と長さ、ブロック、設定を `.ufocsv.json` ファイルとして保存できます。
+音声ファイル自体はプロジェクトファイルに含まれません。
+
+プロジェクトを読み込んだあと、対応する音声ファイルを選択すると、ブロックと設定が復元されます。
+対応する音声をすでに読み込んでいる場合は、プロジェクトを読み込んだ時点で復元されます。
+
+### 注意事項
+
+* 長いWAVファイルは分割して解析するため、音声全体をメモリへ展開しません。
+* WAV以外の形式はブラウザのWeb Audio APIでデコードするため、非常に長い圧縮音声ではメモリ使用量が大きくなる場合があります。
+* アタッチメントごとの速度係数は生成器では扱いません。Dankelheitなどの再生アプリケーション側で調整してください。
+* 生成結果は音声の波形とブロック設定をもとにした自動生成です。説明パートなど、動かしたくない範囲は停止ブロックへ変更してください。
+
+## 開発者向けコマンド
+
+```bash
+# 依存関係のインストール
 npm install
 
-# Start the local development server
+# 開発サーバー起動
 npm run dev
 
-# Run unit tests
+# テスト
 npm test
 
-# Run tests in watch mode
-npm run test:watch
-
-# Type-check only
+# 型チェック
 npm run typecheck
 
-# Build for production
+# 本番ビルド
 npm run build
 
-# Preview the production build locally
+# 本番ビルドのプレビュー
 npm run preview
 ```
-
-## Project Structure
-
-```text
-src/
-  audio/      # Local audio decoding and 100 ms frame analysis
-  blocks/     # Block model and editing logic
-  motion/     # Intensity, rest, direction, and speed ramp generation
-  csv/        # CSV serialization, validation, and statistics
-  project/    # Project JSON serialization and settings validation
-  ui/         # React UI components
-  appInfo.ts  # Basic application metadata
-  main.tsx    # Entry point
-  index.css   # Base styles
-```
-
-## Documentation
-
-Read these documents in order before making changes:
-
-1. `AGENTS.md`
-2. `docs/STATE.md`
-3. `docs/IMPLEMENTATION_PLAN.md`
-4. `docs/SPEC.md`
-5. `docs/DECISIONS.md`
-6. `docs/PDCA.md`
