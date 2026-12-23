@@ -154,6 +154,11 @@ Do not share real audio-work names or private content externally unless necessar
 
 ## 7. Change history
 
+### 2026-12-23 Stage 12
+
+- Added read-only reference CSV inspection, approximate block conversion, privacy note, and package-version footer.
+- Change category: UI change / feature addition / documentation.
+
 ### 2026-12-23 Stage 11
 
 - Refined editor layout, default blocks, block dropdown identification, resizable block list, and branding.

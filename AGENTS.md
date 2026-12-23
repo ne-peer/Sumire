@@ -4,13 +4,16 @@ This repository is developed by multiple AI coding agents in rotation. The human
 
 ## Read this first
 
-Before changing code, read these files in order:
+To save tokens, do not re-read every document for every task.
 
-1. `docs/STATE.md` — current implementation state, last completed work, next task, known issues, and handoff notes.
-2. `docs/IMPLEMENTATION_PLAN.md` — staged implementation plan and checkpoints.
-3. `docs/SPEC.md` — canonical implementation specification.
-4. `docs/DECISIONS.md` — product decisions, rationale, rejected alternatives, and non-negotiable constraints.
-5. `docs/PDCA.md` — evaluation criteria, feedback process, experiment log, and change history.
+- In a new agent/session, or after context compaction makes prior reading unreliable, read these files in order:
+  1. `docs/STATE.md` — current implementation state, last completed work, next task, known issues, and handoff notes.
+  2. `docs/IMPLEMENTATION_PLAN.md` — staged implementation plan and checkpoints.
+  3. `docs/SPEC.md` — canonical implementation specification.
+  4. `docs/DECISIONS.md` — product decisions, rationale, rejected alternatives, and non-negotiable constraints.
+  5. `docs/PDCA.md` — evaluation criteria, feedback process, experiment log, and change history.
+- In the same session, re-read `docs/STATE.md` before each new stage because it may have changed. Read only the relevant stage/section of `docs/IMPLEMENTATION_PLAN.md` and search/read only relevant sections of `SPEC.md`, `DECISIONS.md`, and `PDCA.md`.
+- If a document changed since it was read, read the changed/relevant sections. If uncertainty remains, read more rather than guessing.
 
 These English documents are the only specification documents maintained in this repository. Do not create parallel Japanese specification documents in the repository. Japanese history and nuance are maintained outside the repository by Sumire.
 

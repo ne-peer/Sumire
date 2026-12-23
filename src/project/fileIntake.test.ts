@@ -6,6 +6,7 @@ describe("unified file intake", () => {
     expect(classifyIntakeFile({ name: "voice.wav", type: "audio/wav" })).toBe("audio");
     expect(classifyIntakeFile({ name: "project.ufocsv.json", type: "application/json" })).toBe("project");
     expect(classifyIntakeFile({ name: "notes.txt", type: "text/plain" })).toBe("unsupported");
+    expect(classifyIntakeFile({ name: "reference.csv", type: "text/csv" })).toBe("reference");
   });
 
   it("decides project-only, audio-only, and mixed intake", () => {
@@ -18,6 +19,25 @@ describe("unified file intake", () => {
       kind: "mixed",
       project,
       audio,
+    });
+  });
+
+  it("decides reference-only and mixed audio/reference/project intake", () => {
+    const reference = { name: "reference.csv", type: "text/csv" };
+    const audio = { name: "voice.wav", type: "audio/wav" };
+    const project = { name: "project.ufocsv.json", type: "application/json" };
+
+    expect(decideFileIntake([reference])).toMatchObject({ kind: "reference", file: reference });
+    expect(decideFileIntake([audio, reference])).toMatchObject({
+      kind: "mixed",
+      audio,
+      reference,
+    });
+    expect(decideFileIntake([audio, reference, project])).toMatchObject({
+      kind: "mixed",
+      audio,
+      reference,
+      project,
     });
   });
 

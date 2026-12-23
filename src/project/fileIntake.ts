@@ -1,4 +1,4 @@
-export type IntakeFileKind = "audio" | "project" | "unsupported";
+export type IntakeFileKind = "audio" | "project" | "reference" | "unsupported";
 
 export interface IntakeFileLike {
   name: string;
@@ -8,7 +8,9 @@ export interface IntakeFileLike {
 export type FileIntakeDecision =
   | { kind: "audio"; file: IntakeFileLike }
   | { kind: "project"; file: IntakeFileLike }
-  | { kind: "mixed"; audio: IntakeFileLike; project: IntakeFileLike }
+  | { kind: "reference"; file: IntakeFileLike }
+  | { kind: "mixed"; audio: IntakeFileLike; project?: IntakeFileLike; reference?: IntakeFileLike }
+  | { kind: "projectReference"; project: IntakeFileLike; reference: IntakeFileLike }
   | { kind: "unsupported"; files: IntakeFileLike[]; message: string }
   | { kind: "ambiguous"; message: string };
 
@@ -30,6 +32,10 @@ export function classifyIntakeFile(file: IntakeFileLike): IntakeFileKind {
       mime === "application/json") {
     return "project";
   }
+  if (name.endsWith(".csv") || mime === "text/csv" ||
+      mime === "application/vnd.ms-excel") {
+    return "reference";
+  }
 
   if (mime.startsWith("audio/") ||
       AUDIO_EXTENSIONS.some((extension) => name.endsWith(extension))) {
@@ -40,7 +46,7 @@ export function classifyIntakeFile(file: IntakeFileLike): IntakeFileKind {
 }
 
 export function supportedIntakeDescription(): string {
-  return "対応音声（WAV、MP3、FLAC、M4A、OGG、AAC、Opus）またはプロジェクトJSON（.json / .ufocsv.json）";
+  return "対応音声（WAV、MP3、FLAC、M4A、OGG、AAC、Opus）、プロジェクトJSON（.json / .ufocsv.json）、参照CSV（.csv）";
 }
 
 export function decideFileIntake(files: readonly IntakeFileLike[]): FileIntakeDecision {
@@ -54,12 +60,14 @@ export function decideFileIntake(files: readonly IntakeFileLike[]): FileIntakeDe
 
   const audioFiles: IntakeFileLike[] = [];
   const projectFiles: IntakeFileLike[] = [];
+  const referenceFiles: IntakeFileLike[] = [];
   const unsupportedFiles: IntakeFileLike[] = [];
 
   for (const file of files) {
     const kind = classifyIntakeFile(file);
     if (kind === "audio") audioFiles.push(file);
     else if (kind === "project") projectFiles.push(file);
+    else if (kind === "reference") referenceFiles.push(file);
     else unsupportedFiles.push(file);
   }
 
@@ -71,18 +79,41 @@ export function decideFileIntake(files: readonly IntakeFileLike[]): FileIntakeDe
     };
   }
 
-  if (audioFiles.length > 1 || projectFiles.length > 1) {
+  if (audioFiles.length > 1 ||
+      projectFiles.length > 1 ||
+      referenceFiles.length > 1) {
     return {
       kind: "ambiguous",
-      message: "一度に読み込める音声ファイルは1件、プロジェクトJSONは1件です。",
+      message: "一度に読み込める音声は1件、プロジェクトJSONは1件、参照CSVは1件です。",
     };
   }
-
+  if (projectFiles.length === 1 && referenceFiles.length === 1 && audioFiles.length === 0) {
+    return {
+      kind: "projectReference",
+      project: projectFiles[0],
+      reference: referenceFiles[0],
+    };
+  }
+  if (audioFiles.length === 1 &&
+      (projectFiles.length === 1 || referenceFiles.length === 1)) {
+    return {
+      kind: "mixed",
+      audio: audioFiles[0],
+      project: projectFiles[0],
+      reference: referenceFiles[0],
+    };
+  }
   if (audioFiles.length === 1 && projectFiles.length === 1) {
     return { kind: "mixed", audio: audioFiles[0], project: projectFiles[0] };
   }
+  if (audioFiles.length === 1 && referenceFiles.length === 1) {
+    return { kind: "mixed", audio: audioFiles[0], reference: referenceFiles[0] };
+  }
   if (audioFiles.length === 1) {
     return { kind: "audio", file: audioFiles[0] };
+  }
+  if (referenceFiles.length === 1) {
+    return { kind: "reference", file: referenceFiles[0] };
   }
   if (projectFiles.length === 1) {
     return { kind: "project", file: projectFiles[0] };

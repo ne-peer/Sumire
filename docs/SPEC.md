@@ -78,6 +78,7 @@ Future transcription and local-LLM context assist must be possible without redes
 - Integrated audio playback, seeking, synchronized playhead, signed motion meter, and selected-range loop in the editing screen.
 - Persist a deterministic motion seed and provide bounded seeded rest, direction, and ramp variation.
 - Use a muted warm block palette across the block lane and block list: gray stop, pale peach tease, soft coral normal, rose-pink coral finish.
+- Load UFOSA-compatible CSV as a read-only reference layer and optionally convert it approximately to editable blocks.
 
 ### Excluded from MVP
 

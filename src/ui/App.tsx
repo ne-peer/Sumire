@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { APP_VERSION } from "../appInfo";
 import { analyzeAudioFrames } from "../audio/analyze";
 import { decodeLocalAudio } from "../audio/decode";
 import type { RawAudioAnalysis } from "../audio/types";
@@ -25,6 +26,12 @@ import {
 import { parseProjectJson, serializeProject } from "../project/serializeProject";
 import { decideFileIntake } from "../project/fileIntake";
 import { lookupMotionState } from "../motion/playback";
+import {
+  convertReferenceToBlocks,
+  lookupReferenceState,
+  parseReferenceCsv,
+  type ReferenceCsvResult,
+} from "../csv/referenceCsv";
 import { BlockLane } from "./BlockLane";
 import { formatPercent, formatTime } from "./format";
 import { SettingsPanel } from "./SettingsPanel";
@@ -102,6 +109,7 @@ function blocksEqual(left: readonly Block[], right: readonly Block[]): boolean {
 export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const projectInputRef = useRef<HTMLInputElement | null>(null);
+  const referenceInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRef = useRef<HTMLAudioElement | null>(null);
   const mediaUrlRef = useRef<string | null>(null);
   const playheadUpdateRef = useRef(0);
@@ -115,6 +123,11 @@ export function App() {
   const [selection, setSelection] = useState<TimeRange | null>(null);
   const [settings, setSettings] = useState<GeneratorSettings>(loadPersistedSettings);
   const [pendingProject, setPendingProject] = useState<ProjectData | null>(null);
+  const [pendingReference, setPendingReference] = useState<ReferenceCsvResult | null>(null);
+  const [pendingReferenceText, setPendingReferenceText] = useState<string | null>(null);
+  const [pendingReferenceName, setPendingReferenceName] = useState("reference.csv");
+  const [reference, setReference] = useState<ReferenceCsvResult | null>(null);
+  const [simulationSource, setSimulationSource] = useState<"generated" | "reference">("generated");
   const [exportMessage, setExportMessage] = useState<string | null>(null);
 
   const [isDraggingFile, setIsDraggingFile] = useState(false);
@@ -170,9 +183,20 @@ export function App() {
   }, [analysis, motionInputs.blocks, motionInputs.settings]);
 
   const currentMotion = useMemo(() => {
+    if (simulationSource === "reference" && reference) {
+      const state = lookupReferenceState(reference, playbackTime);
+      return {
+        speed: state.speed,
+        direction: state.direction,
+        signedSpeed: state.signedSpeed,
+        block: null,
+        restReason: "none" as const,
+        isStopped: state.isStopped,
+      };
+    }
     if (!motion) return null;
     return lookupMotionState(motion.frameTrace, blocks, playbackTime);
-  }, [motion, blocks, playbackTime]);
+  }, [motion, blocks, playbackTime, reference, simulationSource]);
 
   useEffect(() => {
     try {
@@ -253,6 +277,7 @@ export function App() {
   async function handleFile(
     file: File | undefined,
     projectOverride: ProjectData | null = null,
+    referenceOverride: ReferenceCsvResult | null = null,
   ) {
     if (!file) {
       return;
@@ -276,6 +301,15 @@ export function App() {
       let restoredBlocks: Block[] | null = null;
 
       const projectToRestore = projectOverride ?? pendingProject;
+      let referenceToRestore = referenceOverride ?? pendingReference;
+      if (!referenceToRestore && pendingReferenceText) {
+        const reparsed = parseReferenceCsv(
+          pendingReferenceText,
+          pendingReferenceName,
+          decoded.durationSec,
+        );
+        if (reparsed.reference) referenceToRestore = reparsed.reference;
+      }
       if (projectToRestore) {
         if (Math.abs(projectToRestore.audio.durationSec - decoded.durationSec) > 0.1) {
           throw new Error(
@@ -304,6 +338,9 @@ export function App() {
       setSelectedBlockId(defaultBlocks[0]?.id ?? null);
       setSelection(null);
       setPendingProject(null);
+      if (referenceToRestore) setReference(referenceToRestore);
+      setPendingReference(null);
+      setPendingReferenceText(null);
       setExportMessage(
         projectToRestore ? "プロジェクトのブロックと設定を復元しました。" : null,
       );
@@ -416,6 +453,22 @@ export function App() {
     applyBlockEdit(convertRangeToStop(blocks, range.startSec, range.endSec));
   };
 
+  const handleConvertReference = () => {
+    if (!reference || !analysis) return;
+    const confirmed = window.confirm(
+      "参照CSVの推定ブロックで現在のブロックを置き換えますか？\n元のブロックはUndoで復元できます。参照CSVは比較用に残ります。",
+    );
+    if (!confirmed) return;
+    const converted = convertReferenceToBlocks(reference, analysis.durationSec);
+    if (converted.length === 0) return;
+    pushUndo(blocks);
+    setBlocks(converted);
+    setMotionInputs({ blocks: converted, settings });
+    setSelectedBlockId(converted[0]?.id ?? null);
+    setSimulationSource("generated");
+    setExportMessage("参照CSVをブロックへ変換しました。参照CSVは比較用に残っています。");
+  };
+
   const hasValidSelection =
     selection !== null && selection.endSec - selection.startSec >= 0.1;
 
@@ -522,6 +575,40 @@ export function App() {
     }
   };
 
+  const handleReferenceFile = async (file: File | undefined) => {
+    if (!file) return;
+    setErrorMessage(null);
+    setExportMessage(null);
+    try {
+      const parsed = parseReferenceCsv(
+        await file.text(),
+        file.name,
+        analysis?.durationSec ?? 0,
+      );
+      if (!parsed.reference) {
+        setErrorMessage(
+          ["参照CSVの読み込みに失敗しました。", ...parsed.errors].join("\n"),
+        );
+        return;
+      }
+      setReference(parsed.reference);
+      if (!analysis) {
+        setPendingReference(parsed.reference);
+        setPendingReferenceText(await file.text());
+        setPendingReferenceName(file.name);
+      }
+      setSimulationSource("reference");
+      setExportMessage(
+        [
+          `参照CSVを読み込みました: ${file.name}`,
+          ...parsed.reference.warnings,
+        ].join("\n"),
+      );
+    } catch {
+      setErrorMessage("参照CSVの読み込みに失敗しました。");
+    }
+  };
+
   const handleUnifiedFileIntake = async (files: readonly File[]) => {
     setErrorMessage(null);
     setExportMessage(null);
@@ -539,22 +626,65 @@ export function App() {
       await handleImportProject(decision.file as File);
       return;
     }
+    if (decision.kind === "reference") {
+      await handleReferenceFile(decision.file as File);
+      return;
+    }
+    if (decision.kind === "projectReference") {
+      await handleImportProject(decision.project as File);
+      await handleReferenceFile(decision.reference as File);
+      return;
+    }
     if (decision.kind === "audio") {
       await handleFile(decision.file as File);
       return;
     }
 
     try {
-      const parsed = parseProjectJson(await (decision.project as File).text());
-      if (!parsed.project) {
-        setErrorMessage(
-          ["プロジェクトの読み込みに失敗しました。", ...parsed.errors].join("\n"),
-        );
-        return;
+      let projectOverride: ProjectData | null = null;
+      if (decision.project) {
+        const parsed = parseProjectJson(await (decision.project as File).text());
+        if (!parsed.project) {
+          setErrorMessage(
+            ["プロジェクトの読み込みに失敗しました。", ...parsed.errors].join("\n"),
+          );
+          return;
+        }
+        projectOverride = parsed.project;
       }
-      await handleFile(decision.audio as File, parsed.project);
+
+      let referenceOverride: ReferenceCsvResult | null = null;
+      if (decision.reference) {
+        const parsed = parseReferenceCsv(
+          await (decision.reference as File).text(),
+          (decision.reference as File).name,
+          analysis?.durationSec ?? projectOverride?.audio.durationSec ?? 0,
+        );
+        if (!parsed.reference) {
+          setErrorMessage(
+            ["参照CSVの読み込みに失敗しました。", ...parsed.errors].join("\n"),
+          );
+          return;
+        }
+        referenceOverride = parsed.reference;
+        setReference(parsed.reference);
+        setPendingReference(parsed.reference);
+      }
+
+      if (projectOverride && !decision.audio) {
+        setPendingProject(projectOverride);
+      }
+      if (decision.audio) {
+        await handleFile(decision.audio as File, projectOverride, referenceOverride);
+      } else if (referenceOverride) {
+        setExportMessage(
+          analysis
+            ? "参照CSVを読み込みました。"
+            : "参照CSVを読み込みました。対応する音声ファイルを選択すると比較できます。",
+        );
+      }
     } catch {
-      setErrorMessage("プロジェクトファイルの読み込みに失敗しました。");
+      setErrorMessage("ドロップしたファイルの読み込みに失敗しました。");
     }
   };
 
@@ -576,6 +706,9 @@ export function App() {
             </h1>
             <p className="app-subtitle">
               ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール
+            </p>
+            <p className="app-privacy">
+              音声ファイルの読み込み、解析、編集、CSV生成はすべてブラウザ内で行われ、音声やプロジェクトデータが外部へ送信されることはありません。
             </p>
           </div>
         </div>
@@ -640,6 +773,25 @@ export function App() {
               onChange={(e) => {
                 const file = e.target.files?.[0];
                 void handleImportProject(file);
+                e.target.value = "";
+              }}
+            />
+
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => referenceInputRef.current?.click()}
+            >
+              参照CSV読込
+            </button>
+            <input
+              ref={referenceInputRef}
+              type="file"
+              accept=".csv,text/csv"
+              className="visually-hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                void handleReferenceFile(file);
                 e.target.value = "";
               }}
             />
@@ -801,6 +953,59 @@ export function App() {
                 )}
               </section>
 
+              {reference && (
+                <section className="reference-panel" aria-label="参照CSV">
+                  <div className="reference-panel__header">
+                    <div>
+                      <h3>参照CSV（読み取り専用）</h3>
+                      <p>{reference.fileName} / {reference.rowCount.toLocaleString()} 行</p>
+                    </div>
+                    <label className="source-toggle">
+                      シミュレーション
+                      <select
+                        value={simulationSource}
+                        onChange={(event) =>
+                          setSimulationSource(event.target.value as "generated" | "reference")
+                        }
+                      >
+                        <option value="generated">生成結果</option>
+                        <option value="reference">参照CSV</option>
+                      </select>
+                    </label>
+                  </div>
+                  <dl className="reference-stats">
+                    <div><dt>カバー範囲</dt><dd>{formatTime(reference.firstTimeSec)} – {formatTime(reference.lastTimeSec)}</dd></div>
+                    <div><dt>稼働率</dt><dd>{formatPercent(reference.activeRatio)}</dd></div>
+                    <div><dt>速度 (平均/中央値/最大)</dt><dd>{reference.meanSpeed.toFixed(1)} / {reference.medianSpeed.toFixed(1)} / {reference.maxSpeed}</dd></div>
+                    <div><dt>方向反転</dt><dd>{reference.directionFlipCount} 回</dd></div>
+                    <div><dt>休憩</dt><dd>{reference.restCount} 回</dd></div>
+                  </dl>
+                  {reference.warnings.length > 0 && (
+                    <ul className="reference-warnings">
+                      {reference.warnings.map((warning) => <li key={warning}>{warning}</li>)}
+                    </ul>
+                  )}
+                  <div className="reference-actions">
+                    <button type="button" className="primary-button" onClick={handleConvertReference}>
+                      Sumireで編集する
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => {
+                        setReference(null);
+                        setPendingReference(null);
+                        setPendingReferenceText(null);
+                        setSimulationSource("generated");
+                        setExportMessage("参照CSVをクリアしました。");
+                      }}
+                    >
+                      参照CSVをクリア
+                    </button>
+                  </div>
+                </section>
+              )}
+
               <Waveform
                 frames={analysis.frames}
                 frameTrace={motion.frameTrace}
@@ -810,6 +1015,7 @@ export function App() {
                 onSelectionChange={setSelection}
                 playheadTime={playbackTime}
                 onSeek={seekTo}
+                referenceEvents={reference?.events}
               />
 
               <BlockLane
@@ -886,6 +1092,14 @@ export function App() {
         <div className="stage-note">
           MVP完了 — ローカル編集、CSV出力、プロジェクト保存/読込が利用できます
         </div>
+        <footer className="app-footer">
+          <span>Sumire v{APP_VERSION}</span>
+          <span>Developed by ne_peer</span>
+          <span>© 2026 ne_peer</span>
+          <a href="https://github.com/ne-peer/Sumire" target="_blank" rel="noreferrer">
+            github.com/ne-peer/Sumire
+          </a>
+        </footer>
       </main>
     </div>
   );

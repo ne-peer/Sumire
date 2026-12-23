@@ -176,6 +176,16 @@ Decision:
 - Block labels use readable color/text without a text shadow.
 - The header uses the supplied logo with a prominent violet `Sumire` title and softer subtitle.
 
+## Stage 12 reference CSV, privacy, and footer
+
+Decision:
+
+- Reference CSV remains read-only and separate from generated motion and editable blocks.
+- Conversion is approximate and requires explicit confirmation; it pushes the previous block set onto Undo and retains the reference for comparison.
+- Short stops are absorbed and only sustained stopped intervals become stop blocks.
+- Simulated source can switch between generated motion and reference CSV.
+- Local-only processing is stated directly in the header privacy note.
+
 ## Platform and implementation division
 
 Options considered: Electron, local web app, Muse Space.

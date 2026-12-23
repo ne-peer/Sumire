@@ -3,6 +3,7 @@ import type { AudioFrame } from "../audio/types";
 import type { Block } from "../blocks/types";
 import type { MotionFrameTrace } from "../motion/renderMotion";
 import { decideWaveformPointerAction } from "../motion/playback";
+import type { MotionEvent } from "../motion/types";
 
 export interface TimeRange {
   startSec: number;
@@ -18,6 +19,7 @@ interface WaveformProps {
   onSelectionChange: (range: TimeRange | null) => void;
   playheadTime: number;
   onSeek: (timeSec: number) => void;
+  referenceEvents?: readonly MotionEvent[];
 }
 
 const CANVAS_HEIGHT = 180;
@@ -32,6 +34,7 @@ export function Waveform({
   onSelectionChange,
   playheadTime,
   onSeek,
+  referenceEvents,
 }: WaveformProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -153,6 +156,51 @@ export function Waveform({
       ctx.lineTo(bx, CANVAS_HEIGHT);
       ctx.stroke();
     }
+
+    if (referenceEvents && referenceEvents.length > 0) {
+      const referencePerCol = new Float32Array(width);
+      const referenceHasData = new Uint8Array(width);
+      for (let i = 0; i < referenceEvents.length; i += 1) {
+        const event = referenceEvents[i];
+        const nextTime =
+          i + 1 < referenceEvents.length
+            ? referenceEvents[i + 1].time100ms / 10
+            : durationSec;
+        const startX = Math.max(
+          0,
+          Math.min(width - 1, Math.floor((event.time100ms / 10 / durationSec) * width)),
+        );
+        const endX = Math.max(
+          startX,
+          Math.min(width - 1, Math.ceil((nextTime / durationSec) * width)),
+        );
+        for (let x = startX; x <= endX; x += 1) {
+          referencePerCol[x] = Math.max(referencePerCol[x], event.speed);
+          referenceHasData[x] = 1;
+        }
+      }
+      ctx.strokeStyle = isDark ? "#c4b5d9" : "#8d7a9d";
+      ctx.lineWidth = 1;
+      ctx.setLineDash([6, 4]);
+      ctx.beginPath();
+      let startedReference = false;
+      for (let x = 0; x < width; x += 1) {
+        if (!referenceHasData[x]) continue;
+        const y =
+          CANVAS_HEIGHT -
+          8 -
+          (Math.max(0, Math.min(1, referencePerCol[x] / SPEED_MAX)) *
+            (CANVAS_HEIGHT - 16));
+        if (!startedReference) {
+          ctx.moveTo(x, y);
+          startedReference = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      ctx.stroke();
+      ctx.setLineDash([]);
+    }
     ctx.setLineDash([]);
 
     // Generated speed curve overlay (0..90 mapped bottom-to-top)
@@ -251,7 +299,7 @@ export function Waveform({
       ctx.lineTo(px + 0.5, CANVAS_HEIGHT);
       ctx.stroke();
     }
-  }, [frames, frameTrace, blocks, durationSec, width, selection, playheadTime]);
+  }, [frames, frameTrace, blocks, durationSec, width, selection, playheadTime, referenceEvents]);
 
   const timeFromClientX = (clientX: number): number => {
     const canvas = canvasRef.current;

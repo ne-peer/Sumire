@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 11 complete; Stage 12 planned
+- Phase: Stage 12 complete (reference CSV, privacy note, and footer)
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 12 reference CSV, privacy note, and footer
+- Next task: No implementation stage currently specified
 
 ## Current decisions
 
@@ -26,6 +26,38 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-23 Stage 12: Reference CSV, privacy note, and footer
+
+- Agent/tool: Copilot Fusion Standard
+- Reference conversion follow-up:
+  - Stopped intervals shorter than 4 seconds are filled with the surrounding active block type only when active motion exists on both sides.
+  - Short stopped intervals at the beginning or end of the track remain stop blocks.
+  - Stopped intervals of 4 seconds or longer remain stop blocks.
+  - Added realistic 2.0-second, 3.2-second, and 5.0-second rest fixtures plus 3-second intro/outro fixtures.
+- Completed:
+  - Added `.csv` classification and mixed audio/project/reference intake decisions.
+  - Added tolerant UFOSA reference parsing, warnings, coverage/statistics, source lookup, and read-only simulation source toggling.
+  - Drew a muted reference speed curve on the waveform.
+  - Added approximate reference-to-block conversion with confirmation and Undo protection.
+  - Added exact local-processing privacy note under the header description.
+  - Added a package-version-driven horizontal footer with repository link.
+- Files changed:
+  - Added `src/csv/referenceCsv.ts`, `src/csv/referenceCsv.test.ts`
+  - Updated unified file intake/tests, `src/ui/App.tsx`, `src/ui/Waveform.tsx`, `src/index.css`, `vite.config.ts`, `tsconfig.json`, `src/appInfo.ts`, `README.md`, `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 10 test files, 71 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Reference block conversion is approximate and intentionally does not preserve exact rest/direction behavior.
+  - Browser codec support and real-device direction/attachment verification remain external constraints.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - No implementation stage is currently specified; real-track parameter tuning or a separately requested feature is next.
 
 ### 2026-12-23 Stage 11: GUI refinement and branding
 
@@ -52,7 +84,7 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Decisions needing human confirmation:
   - None.
 - Next recommended task:
-  - Implement Stage 12 from `docs/IMPLEMENTATION_PLAN.md`: reference CSV inspection/conversion, privacy note, and footer.
+  - Stage 12 is complete; no implementation stage is specified after it.
 
 ### 2026-12-23 Stage 10: Feedback acceptance and documentation
 
@@ -478,7 +510,7 @@ Known issues:
 
 ## Next recommended task
 
-No implementation stage is specified after Stage 11. Real-track parameter tuning or a separately requested future feature is the appropriate next step.
+No implementation stage is currently specified after Stage 12. Real-track parameter tuning or a separately requested future feature is appropriate next.
 
 ## Handoff template
 
