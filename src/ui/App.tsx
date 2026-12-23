@@ -24,6 +24,7 @@ import {
   type ProjectData,
 } from "../project/types";
 import { parseProjectJson, serializeProject } from "../project/serializeProject";
+import { decideFileIntake } from "../project/fileIntake";
 import { BlockLane } from "./BlockLane";
 import { formatPercent, formatTime } from "./format";
 import { SettingsPanel } from "./SettingsPanel";
@@ -200,7 +201,10 @@ export function App() {
     });
   };
 
-  async function handleFile(file: File | undefined) {
+  async function handleFile(
+    file: File | undefined,
+    projectOverride: ProjectData | null = null,
+  ) {
     if (!file) {
       return;
     }
@@ -222,14 +226,15 @@ export function App() {
       let nextSettings = settings;
       let restoredBlocks: Block[] | null = null;
 
-      if (pendingProject) {
-        if (Math.abs(pendingProject.audio.durationSec - decoded.durationSec) > 0.1) {
+      const projectToRestore = projectOverride ?? pendingProject;
+      if (projectToRestore) {
+        if (Math.abs(projectToRestore.audio.durationSec - decoded.durationSec) > 0.1) {
           throw new Error(
-            `プロジェクトの音声時間 (${pendingProject.audio.durationSec.toFixed(1)}s) と選択したファイル (${decoded.durationSec.toFixed(1)}s) が一致しません。`,
+            `プロジェクトの音声時間 (${projectToRestore.audio.durationSec.toFixed(1)}s) と選択したファイル (${decoded.durationSec.toFixed(1)}s) が一致しません。`,
           );
         }
-        nextSettings = pendingProject.settings;
-        restoredBlocks = pendingProject.blocks;
+        nextSettings = projectToRestore.settings;
+        restoredBlocks = projectToRestore.blocks;
       }
 
       const defaultBlocks = restoredBlocks ?? createDefaultBlocks(decoded.durationSec);
@@ -242,7 +247,7 @@ export function App() {
       setSelection(null);
       setPendingProject(null);
       setExportMessage(
-        pendingProject ? "プロジェクトのブロックと設定を復元しました。" : null,
+        projectToRestore ? "プロジェクトのブロックと設定を復元しました。" : null,
       );
     } catch (err) {
       const message =
@@ -254,11 +259,6 @@ export function App() {
           ? `音声ファイルの読み込みに失敗しました: ${message}`
           : "音声ファイルの読み込みに失敗しました。",
       );
-      setRawAudio(null);
-      setBlocks([]);
-      setPastBlocks([]);
-      setSelectedBlockId(null);
-      setSelection(null);
     } finally {
       setIsLoading(false);
     }
@@ -408,6 +408,42 @@ export function App() {
     }
   };
 
+  const handleUnifiedFileIntake = async (files: readonly File[]) => {
+    setErrorMessage(null);
+    setExportMessage(null);
+
+    const decision = decideFileIntake(files);
+    if (decision.kind === "unsupported") {
+      setErrorMessage(decision.message);
+      return;
+    }
+    if (decision.kind === "ambiguous") {
+      setErrorMessage(decision.message);
+      return;
+    }
+    if (decision.kind === "project") {
+      await handleImportProject(decision.file as File);
+      return;
+    }
+    if (decision.kind === "audio") {
+      await handleFile(decision.file as File);
+      return;
+    }
+
+    try {
+      const parsed = parseProjectJson(await (decision.project as File).text());
+      if (!parsed.project) {
+        setErrorMessage(
+          ["プロジェクトの読み込みに失敗しました。", ...parsed.errors].join("\n"),
+        );
+        return;
+      }
+      await handleFile(decision.audio as File, parsed.project);
+    } catch {
+      setErrorMessage("プロジェクトファイルの読み込みに失敗しました。");
+    }
+  };
+
   return (
     <div className="app-shell">
       <header className="app-header">
@@ -429,15 +465,15 @@ export function App() {
           onDrop={(e) => {
             e.preventDefault();
             setIsDraggingFile(false);
-            const file = e.dataTransfer.files?.[0];
-            void handleFile(file);
+            const files = Array.from(e.dataTransfer.files);
+            void handleUnifiedFileIntake(files);
           }}
         >
           <p className="drop-zone__title">
             音声ファイルをドラッグ＆ドロップ、またはファイルを選択
           </p>
           <p className="drop-zone__hint">
-            WAV（チャンク逐次解析・省メモリ） / MP3 / FLAC / M4A 等。音声はローカルで処理され外部へ送信されません。
+            WAV（チャンク逐次解析・省メモリ） / MP3 / FLAC / M4A / OGG / AAC / Opus、およびプロジェクトJSONをドロップできます。音声はローカルで処理され外部へ送信されません。
           </p>
 
           <div className="drop-zone__actions">

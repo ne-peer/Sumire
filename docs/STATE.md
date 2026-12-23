@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 6 complete; Stages 7–10 planned from real-track feedback
+- Phase: Stage 7 complete; Stages 8–10 planned from real-track feedback
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 7 unified file intake
+- Next task: Stage 8 integrated playback and motion simulation
 
 ## Current decisions
 
@@ -26,6 +26,34 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-23 Stage 7: Unified file intake
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - Added shared file classification for audio, project JSON, and unsupported files using extensions and MIME types.
+  - Updated the drop zone to accept project JSON alone and mixed audio/project JSON drops.
+  - Project-only drops restore pending projects or restore against currently loaded matching audio.
+  - Mixed drops parse and validate project JSON before decoding audio, then restore blocks/settings after duration validation.
+  - Unsupported drops now identify supported audio formats and project JSON in one friendly Japanese message.
+  - Kept existing dedicated audio and project file pickers working.
+  - Added unit tests for classification and mixed-file intake decisions.
+- Files changed:
+  - Added `src/project/fileIntake.ts`, `src/project/fileIntake.test.ts`
+  - Updated `src/ui/App.tsx`, `README.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, `docs/PDCA.md`, `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 8 test files, 56 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Project JSON dropped together with audio is validated, but project JSON content is parsed only after file classification.
+  - No playback/playhead or seeded motion variation was implemented; those remain Stage 8 and Stage 9.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Stage 8 in `docs/IMPLEMENTATION_PLAN.md`: integrated playback and motion simulation.
 
 ### 2026-12-23 Stage 6 review fixes
 
@@ -331,7 +359,7 @@ Known issues:
 
 ## Next recommended task
 
-Implement Stage 7 from `docs/IMPLEMENTATION_PLAN.md`: unified drag-and-drop/file-picker intake for audio and project JSON. Then proceed one stage at a time through integrated playback/simulation, seeded motion variation, and feedback acceptance.
+Implement Stage 8 from `docs/IMPLEMENTATION_PLAN.md`: integrated playback and motion simulation. Do not implement Stage 9 or Stage 10 in the same checkpoint.
 
 ## Handoff template
 

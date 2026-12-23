@@ -154,6 +154,12 @@ Do not share real audio-work names or private content externally unless necessar
 
 ## 7. Change history
 
+### 2026-12-23 Stage 7
+
+- Added unified drag/drop classification for audio, project JSON, unsupported files, and mixed audio/project intake.
+- Added unit coverage for classification and mixed-file decisions.
+- Change category: UI change / bug fix.
+
 ### 2026-12-23 Stage 6
 
 - Completed local CSV/project export and browser settings persistence.

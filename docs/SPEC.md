@@ -49,6 +49,8 @@ Future transcription and local-LLM context assist must be possible without redes
 ### Included
 
 - Load one local audio file by drag and drop or file picker.
+- Classify dropped or selected files as audio, project JSON, or unsupported.
+- Load project JSON alone by drag/drop or restore it when matching audio and project are dropped together.
 - WAV support is mandatory. Support MP3, FLAC, M4A, and other formats when the browser can decode them.
 - Display waveform.
 - Analyze audio:

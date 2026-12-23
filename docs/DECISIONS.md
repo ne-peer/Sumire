@@ -124,6 +124,16 @@ Decision:
 - Persist settings in browser local storage as an optional convenience; project JSON remains the portable copy.
 - Block final CSV export if block, settings, or motion validation fails.
 
+## Stage 7 unified file intake
+
+Decision:
+
+- Classify intake files by extension and MIME type, with project JSON content validation before restore.
+- Accept project JSON alone through drag/drop, including restoration against already-loaded matching audio.
+- Accept one audio file and one project JSON dropped together, then restore only after duration validation.
+- Keep dedicated audio/project file pickers as alternatives to drag/drop.
+- Do not present project JSON as unsupported audio; show supported formats and project JSON in unsupported-file guidance.
+
 ## Platform and implementation division
 
 Options considered: Electron, local web app, Muse Space.
