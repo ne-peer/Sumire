@@ -272,6 +272,43 @@ Checkpoint:
 
 Suggested commit message: `docs: document playback simulation workflow`
 
+## Stage 11: GUI refinement and branding
+
+Goal: apply owner feedback after using the Stage 10 simulator.
+
+Implement:
+
+- Remove text shadow from block labels in the timeline; labels must remain readable without shadow.
+- Reorganize the editor vertically: playback controls at the top, waveform/block visualizer below them, and editing controls below the visualizer.
+- Move split-at-playhead and stop-at-playhead into the editing-control row below the waveform area, alongside existing editing actions. Put Undo at the far right end of that row.
+- Remove the reset-to-default-blocks feature and its button entirely. Reloading the audio is the owner's intended way to restart from defaults.
+- Make the block-list scroll area vertically resizable by dragging. Preserve its current default height and allow expanding it; a sensible minimum height is acceptable.
+- Change default blocks from 30% stop / 30% normal / 40% finish to 30% tease / 30% normal / 40% finish. Update tests and documentation that describe defaults.
+- Make the block-type dropdown easier to find and identify: show the corresponding muted warm block color immediately to the left of the selected type label/control. Native `<option>` elements cannot reliably render color swatches, so use a visible color swatch beside the select (and update it with the selected/current type) or a custom accessible dropdown if justified. Do not rely on option styling alone.
+- Change the page header title to `Sumire ─ UFOTW CSV Local Generator`.
+  - `Sumire` is the prominent word: violet theme color and slightly larger than the subtitle.
+  - `─ UFOTW CSV Local Generator` remains about the current title size and uses a softer dark gray/black.
+  - In dark mode, keep the subtitle readable with an appropriately softened light color.
+- Use the supplied logo assets in `public/`:
+  - `public/sumire-logo.png` (512x512) displayed at a small header size to the left of the title.
+  - `public/favicon.ico` and `public/favicon-32.png` referenced from `index.html`.
+  - Update the HTML document title to `Sumire ─ UFOTW CSV Local Generator`.
+- Preserve waveform colors and the Stage 10 muted warm block palette.
+- Update the Japanese README where default blocks or editor layout are described.
+
+Checkpoint:
+
+- Header shows logo, violet `Sumire`, and softer subtitle; favicon loads.
+- Playback, visualizer, and editing controls appear in the requested order.
+- Undo is at the far right of the editing row; reset-to-default is gone.
+- Block labels have no text shadow.
+- Block list can be drag-resized from its current default height.
+- New audio loads with tease/normal/finish defaults.
+- Block-type control shows its theme color beside the label.
+- Tests and production build pass; `docs/STATE.md` updated.
+
+Suggested commit: `feat: refine editor layout and branding`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -303,5 +340,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 8 playback/simulation GUI: Gemini Hydrogen, Medium thinking; High only for synchronization or interaction conflicts.
 - Stage 9 seeded variation: Gemini Hydrogen, Medium or High thinking.
 - Stage 10 acceptance/documentation: Gemini Helium, Medium thinking.
+- Stage 11 GUI refinement/branding: routine GUI model; escalate only for layout or dropdown issues.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

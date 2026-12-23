@@ -235,6 +235,17 @@ Real-track generation and export succeeded. The owner requested:
 - seeded bounded variation for rest timing/duration, direction holds, and micro-speed behavior so timing is not predictable, while preserving reproducibility through the project seed
 - direction `0` treated as clockwise/right rotation until real-device checking disproves it
 
+## 2026-12-23: Stage 11 GUI refinement and branding
+
+- Playback and simulation were judged very good in real use; generated-motion quality still needs real-device feedback.
+- Default blocks change to tease/normal/finish at 30/30/40 because the owner prefers starting from movement and manually stopping explanation sections.
+- Reset-to-default-blocks is removed because reloading the audio is sufficient.
+- Editing actions move below the visualizer, with Undo at the far right; playback controls stay above the visualizer.
+- Block labels lose text shadow for readability.
+- The block list becomes drag-resizable while preserving its current default height.
+- The block-type control gets a visible theme-color swatch beside its label.
+- Branding becomes violet `Sumire` with a softer subtitle, a purple/white single-fan-blade rotation logo in the header, and the same mark as favicon.
+
 ## Open questions
 
 - Exact Dankelheit CSV file-association rule

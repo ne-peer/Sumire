@@ -659,3 +659,17 @@ Real-track operation succeeded. The next requirements are:
 2. Playback, seeking, playhead, and signed speed-meter simulation must be integrated into the editing screen as specified in section 12.
 3. Rest timing, rest duration, direction holds, and micro-speed behavior must use seeded bounded variation as specified in section 10.
 4. Direction `0` is treated as clockwise/right rotation until real-device checking proves otherwise.
+
+
+## 20. GUI refinement requirements (2026-12-23)
+
+After using the Stage 10 simulator, the owner confirmed playback and simulation feel very good. The next GUI requirements are:
+
+1. Timeline block labels such as tease/normal/finish must not use text shadow.
+2. Editor order is playback controls, waveform/block visualizer, then editing controls.
+3. Split-at-playhead and stop-at-playhead belong in the editing row below the waveform. Undo is the rightmost action in that row.
+4. Reset-to-default-blocks is removed; reloading audio restarts from defaults.
+5. The block-list scroll area keeps its current default height but can be drag-resized taller.
+6. Default blocks are 30% tease, 30% normal, and 40% finish.
+7. The block-type dropdown/control shows the corresponding block theme color immediately left of its label. Because native option swatches are unreliable, a swatch beside the select is acceptable.
+8. Header title is `Sumire ─ UFOTW CSV Local Generator`: violet, slightly larger `Sumire`; softer dark subtitle at about the previous size; logo at the left of the title and as favicon.

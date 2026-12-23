@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 10 complete (feedback acceptance and documentation)
+- Phase: Stage 10 complete; Stage 11 GUI refinement planned
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Real-track feedback/tuning or a separately requested future stage
+- Next task: Stage 11 GUI refinement and branding
 
 ## Current decisions
 
@@ -16,7 +16,7 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - CSV is UFOSA-compatible, headerless `time,direction,speed`, time unit 100 ms.
 - Normal speed gradient is 30–80; absolute generated limits are 20–90.
 - Minimum direction hold is 1.0 second.
-- Default blocks are 30% stop, 30% normal, 40% finish.
+- Current implemented default blocks are 30% stop, 30% normal, 40% finish; Stage 11 changes them to 30% tease, 30% normal, 40% finish.
 - Attachment coefficient is adjusted during playback, not in the generator.
 - Context assist is a future feature.
 - Thresholds are editable through text/number inputs from the MVP.
@@ -451,7 +451,7 @@ Known issues:
 
 ## Next recommended task
 
-Complete real-track feedback/tuning from the finished Stage 7–10 workflow. Do not implement context assist or attachment-coefficient controls unless explicitly requested.
+Implement Stage 11 from `docs/IMPLEMENTATION_PLAN.md`. Logo assets are already present in `public/sumire-logo.png`, `public/favicon.ico`, and `public/favicon-32.png`. Do not implement context assist or attachment-coefficient controls unless explicitly requested.
 
 ## Handoff template
 
