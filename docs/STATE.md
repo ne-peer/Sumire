@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 3 complete (audio loading and analysis)
+- Phase: Stage 4 complete (motion generation)
 - Platform: local web app
 - Repository documents: English only
-- Next task: Stage 4 in `docs/IMPLEMENTATION_PLAN.md` — motion generation
+- Next task: Stage 5 in `docs/IMPLEMENTATION_PLAN.md` — editing GUI
 
 ## Current decisions
 
@@ -23,6 +23,42 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Repository documents are English only. Japanese history is maintained outside the repository by Sumire.
 
 ## Last completed work
+
+### 2026-12-23 Stage 4: Motion generation
+
+- Agent/tool: Antigravity (Gemini Hydrogen)
+- Completed:
+  - Implemented block speed ranges and intensity modulation (`src/motion/intensity.ts`):
+    - Base ranges: `stop` (0), `tease` (30–45), `normal` (40–60), `finish` (60–80).
+    - Modulates speed using smoothed `excitement`, `blockProgress`, and `trackProgress`.
+    - Reserves `20–29` only for weak teasing/intro and `81–90` only for clear finish peaks (`excitement >= 0.80` and `combined >= 0.78`); clamps all active output to `20–90`.
+  - Implemented rest scheduling and unified stimulation-load model (`src/motion/restScheduler.ts`):
+    - Enforces zero motion in `stop` blocks.
+    - Bridges short speech gaps (`< silenceStopDurationSec`) at reduced speed and stops after the configured silence duration.
+    - Applies one consistent stimulation-load curve across block types (`computeStimulationLoadRatePerSec`): higher speeds accumulate load faster and trigger rests sooner; low speeds (`<= 26`) and rests recover load; forced rests prefer phrase boundaries when approaching `stimulationLoadThreshold` and avoid leaving tiny `< 1.0 s` active blips before stops/track end.
+  - Implemented speed ramping (`src/motion/ramp.ts`): smooth updates at `rampIntervalSec` (~0.4 s) intervals without 100 ms jitter, allowing immediate transitions at stop/rest and block boundaries while keeping normal output in `30–80`.
+  - Implemented direction scheduling (`src/motion/directionScheduler.ts`): hard `>= 1.0 s` minimum hold, speed-aware target hold (longer at lower speeds, moderate in finish without frequent reversals), and preferred reversals at phrase boundaries, silence bridges, speed troughs, or block boundaries.
+  - Implemented motion renderer (`src/motion/renderMotion.ts`): `generateMotion` orchestrates all layers, normalizes `MotionEvent[]`, validates output with `validateMotionEvents`, and computes `MotionStats` plus per-frame trace (`frameTrace`).
+  - Added comprehensive synthetic scenario tests (`src/motion/motion.test.ts`).
+  - Did not implement the full editing GUI, waveform editing, CSV export UI, or project persistence UI.
+- Files changed:
+  - Added `src/motion/intensity.ts`, `src/motion/restScheduler.ts`, `src/motion/ramp.ts`, `src/motion/directionScheduler.ts`, `src/motion/renderMotion.ts`, `src/motion/motion.test.ts`
+  - Updated `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 5 test files, 41 tests (`src/appInfo.test.ts`: 1, `src/blocks/blocks.test.ts`: 12, `src/csv/csv.test.ts`: 11, `src/audio/audio.test.ts`: 6, `src/motion/motion.test.ts`: 11)
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Web Audio API fallback (`AudioContext.decodeAudioData`) for non-WAV formats (e.g., MP3/FLAC/M4A) decodes the full track into memory as float32 PCM before frame extraction; WAV files use incremental chunked parsing and do not retain PCM.
+  - Exact Dankelheit CSV file-association rule is not confirmed.
+  - Stimulation-load formula and threshold defaults are implemented with initial guides and will need user feedback tuning once full CSV export/playback is tested.
+  - Waveform/block editing GUI, settings UI, statistics panel, and CSV/project export UI are not yet implemented.
+- Decisions needing human confirmation:
+  - None for Stage 4.
+- Next recommended task:
+  - Stage 5 in `docs/IMPLEMENTATION_PLAN.md` (`feat: add waveform and block editor`).
 
 ### 2026-12-23 Stage 3: Audio loading and analysis
 
@@ -198,9 +234,9 @@ Known issues:
 
 ## Next recommended task
 
-Implement only Stage 4 in `docs/IMPLEMENTATION_PLAN.md`: motion generation.
+Implement only Stage 5 in `docs/IMPLEMENTATION_PLAN.md`: editing GUI.
 
-Implement block base speed ranges, excitement-based speed modulation, speed clamping (20–90, normal 30–80), speed ramping, direction scheduling (minimum 1.0 s hold), rest scheduling using natural silence and stimulation load, stop-block enforcement, generated-motion statistics, and unit tests. Do not implement the full editing GUI or export UI in Stage 4.
+Implement waveform display, block lane aligned with waveform, draggable block boundaries, block split/merge/delete/type-change controls, range selection and conversion to stop block, threshold settings via text/number inputs, statistics panel, generated speed curve (if feasible), and optional audio playback synchronization. Do not implement final CSV/project export workflow polish belonging to Stage 6 unless scoped cleanly.
 
 ## Handoff template
 
