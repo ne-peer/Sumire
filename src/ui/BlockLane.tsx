@@ -4,6 +4,7 @@ import {
   BLOCK_COLORS,
   BLOCK_LABELS,
   BLOCK_SHORT_LABELS,
+  BLOCK_TEXT_COLORS,
   formatTime,
 } from "./format";
 
@@ -95,6 +96,7 @@ export function BlockLane({
                   left: `${leftPct}%`,
                   width: `${widthPct}%`,
                   backgroundColor: BLOCK_COLORS[block.type],
+                  color: BLOCK_TEXT_COLORS[block.type],
                 }}
                 title={`${BLOCK_LABELS[block.type]}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
                 onClick={() => onSelectBlock(block.id)}
@@ -172,7 +174,13 @@ export function BlockLane({
 
         {selectedBlock ? (
           <div className="block-toolbar__group">
-            <span className="selected-block-badge">
+            <span
+              className="selected-block-badge"
+              style={{
+                backgroundColor: BLOCK_COLORS[selectedBlock.type],
+                color: BLOCK_TEXT_COLORS[selectedBlock.type],
+              }}
+            >
               選択中: {formatTime(selectedBlock.startSec)} –{" "}
               {formatTime(selectedBlock.endSec)}
             </span>

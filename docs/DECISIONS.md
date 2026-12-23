@@ -156,6 +156,15 @@ Decision:
 - Vary direction holds by ±35% with occasional longer holds.
 - Vary speed by a bounded ±2 offset at existing ramp ticks without adding 100 ms jitter.
 
+## Stage 10 backward compatibility and block palette
+
+Decision:
+
+- Missing `motionSeed` in project JSON or persisted settings is normalized to default seed `1`.
+- A present `motionSeed` remains subject to strict integer and 32-bit range validation.
+- Block UI colors use only the muted warm scale: gray, pale peach, soft coral orange, and deeper rose-pink coral.
+- Waveform display colors remain unchanged.
+
 ## Platform and implementation division
 
 Options considered: Electron, local web app, Muse Space.

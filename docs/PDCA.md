@@ -154,6 +154,12 @@ Do not share real audio-work names or private content externally unless necessar
 
 ## 7. Change history
 
+### 2026-12-23 Stage 10
+
+- Completed full workflow acceptance for Stages 7–9 and updated Japanese usage documentation.
+- Added legacy missing-motionSeed compatibility and muted warm block palette.
+- Change category: documentation / UI change / bug fix.
+
 ### 2026-12-23 Stage 9
 
 - Added deterministic seeded motion variation for rest cycles, direction holds, and ramp offsets.

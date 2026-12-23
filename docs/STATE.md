@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 9 complete; Stage 10 planned
+- Phase: Stage 10 complete (feedback acceptance and documentation)
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 10 feedback acceptance and documentation
+- Next task: Real-track feedback/tuning or a separately requested future stage
 
 ## Current decisions
 
@@ -26,6 +26,38 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-23 Stage 10: Feedback acceptance and documentation
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - Verified Stages 7–9 integrate through the existing local editing workflow: unified intake, playback/simulation, seed reroll, project restore, and synchronous CSV export.
+  - Added backward compatibility for legacy project JSON and persisted settings that omit `motionSeed`; missing seeds normalize to default seed `1`.
+  - Kept strict validation for a present `motionSeed`, rejecting invalid type, negative values, and values above 4294967295.
+  - Added missing-seed project and persisted-settings tests.
+  - Refined block-only colors to a muted warm palette:
+    - stop: `#9A9A94`
+    - tease: `#F2C8A8`
+    - normal: `#E8A06F`
+    - finish: `#C87579`
+  - Applied block text and badge colors consistently, with warm selected-table styling and preserved waveform colors.
+  - Updated the Japanese root README with playback, simulation, drag/drop project loading, seed reroll, and legacy-seed compatibility notes.
+  - Did not add context assist or attachment-coefficient controls.
+- Files changed:
+  - Updated `src/project/types.ts`, `src/project/serializeProject.ts`, `src/project/project.test.ts`, `src/ui/format.ts`, `src/ui/BlockLane.tsx`, `src/index.css`, `README.md`, `docs/STATE.md`, `docs/DECISIONS.md`, `docs/PDCA.md`, `docs/SPEC.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 9 test files, 62 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Browser codec support may still prevent playback for some analyzable compressed formats.
+  - Dankelheit direction/attachment behavior should be confirmed by real-device checking.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Real-track parameter tuning or a separately requested new feature.
 
 ### 2026-12-23 Stage 9: Seeded motion variation
 
@@ -419,7 +451,7 @@ Known issues:
 
 ## Next recommended task
 
-Implement Stage 10 from `docs/IMPLEMENTATION_PLAN.md`: feedback acceptance and documentation. Do not add another generation or UI stage.
+Complete real-track feedback/tuning from the finished Stage 7–10 workflow. Do not implement context assist or attachment-coefficient controls unless explicitly requested.
 
 ## Handoff template
 

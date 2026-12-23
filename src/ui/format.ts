@@ -15,10 +15,17 @@ export const BLOCK_SHORT_LABELS: Record<BlockType, string> = {
 };
 
 export const BLOCK_COLORS: Record<BlockType, string> = {
-  stop: "#6b7280",
-  tease: "#2563eb",
-  normal: "#16a34a",
-  finish: "#dc2626",
+  stop: "#9A9A94",
+  tease: "#F2C8A8",
+  normal: "#E8A06F",
+  finish: "#C87579",
+};
+
+export const BLOCK_TEXT_COLORS: Record<BlockType, string> = {
+  stop: "#FFFFFF",
+  tease: "#5A3A2A",
+  normal: "#4A2D25",
+  finish: "#FFFFFF",
 };
 
 export function formatTime(seconds: number): string {

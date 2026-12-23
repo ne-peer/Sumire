@@ -76,7 +76,6 @@ export function validateGeneratorSettings(
     "absoluteSpeedMax",
     "normalSpeedMin",
     "normalSpeedMax",
-    "motionSeed",
   ] as const;
   for (const key of numberKeys) {
     if (typeof value[key] !== "number") {
@@ -93,12 +92,15 @@ export function validateGeneratorSettings(
 
   const settingsValue = value as unknown as GeneratorSettings;
 
-  if (
-    !Number.isInteger(settingsValue.motionSeed) ||
-    settingsValue.motionSeed < 0 ||
-    settingsValue.motionSeed > 4294967295
-  ) {
-    warnings.push("モーションシードは 0–4294967295 の整数で指定してください。");
+  if (value.motionSeed !== undefined) {
+    if (
+      typeof value.motionSeed !== "number" ||
+      !Number.isInteger(value.motionSeed) ||
+      value.motionSeed < 0 ||
+      value.motionSeed > 4294967295
+    ) {
+      warnings.push("モーションシードは 0–4294967295 の整数で指定してください。");
+    }
   }
 
   if (
@@ -218,15 +220,28 @@ export interface ProjectData {
   settings: GeneratorSettings;
 }
 
+export function normalizeGeneratorSettings(
+  settings: unknown,
+): GeneratorSettings | null {
+  if (typeof settings !== "object" || settings === null || Array.isArray(settings)) {
+    return null;
+  }
+  const normalized = {
+    ...(settings as Record<string, unknown>),
+    motionSeed:
+      (settings as Record<string, unknown>).motionSeed === undefined
+        ? DEFAULT_SETTINGS.motionSeed
+        : (settings as Record<string, unknown>).motionSeed,
+  } as unknown as GeneratorSettings;
+  return validateGeneratorSettings(normalized).length === 0 ? normalized : null;
+}
+
 export function parsePersistedGeneratorSettings(
   jsonText: string,
 ): GeneratorSettings | null {
   try {
     const parsed: unknown = JSON.parse(jsonText);
-    if (validateGeneratorSettings(parsed).length > 0) {
-      return null;
-    }
-    return parsed as GeneratorSettings;
+    return normalizeGeneratorSettings(parsed);
   } catch {
     return null;
   }

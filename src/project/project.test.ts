@@ -51,6 +51,19 @@ describe("generator settings validation", () => {
       expect(parsed.errors.length).toBeGreaterThan(0);
     });
 
+    it("defaults a missing motionSeed in legacy project settings", () => {
+      const legacySettings = { ...DEFAULT_SETTINGS } as Partial<typeof DEFAULT_SETTINGS>;
+      delete legacySettings.motionSeed;
+      const parsed = parseProjectJson(JSON.stringify({
+        version: 1,
+        audio: { fileName: "legacy.wav", durationSec: 100 },
+        blocks: createDefaultBlocks(100),
+        settings: legacySettings,
+      }));
+      expect(parsed.errors).toEqual([]);
+      expect(parsed.project?.settings.motionSeed).toBe(1);
+    });
+
     it("rejects invalid mainChannel and outputSuffix in project settings", () => {
       const invalidMain = parseProjectJson(JSON.stringify({
         version: 1,
@@ -131,6 +144,14 @@ describe("persisted settings validation", () => {
   it("rejects malformed or partial persisted settings", () => {
     expect(parsePersistedGeneratorSettings("{bad")).toBeNull();
     expect(parsePersistedGeneratorSettings(JSON.stringify({ mainChannel: "auto" }))).toBeNull();
+  });
+
+  it("defaults a missing persisted motionSeed", () => {
+    const legacy = { ...DEFAULT_SETTINGS } as Partial<typeof DEFAULT_SETTINGS>;
+    delete legacy.motionSeed;
+    const parsed = parsePersistedGeneratorSettings(JSON.stringify(legacy));
+    expect(parsed).not.toBeNull();
+    expect(parsed?.motionSeed).toBe(1);
   });
 
   it("rejects invalid motion seeds", () => {

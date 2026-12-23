@@ -367,7 +367,7 @@ body {
 }
 
 .block-segment--selected {
-  box-shadow: inset 0 0 0 3px #facc15;
+  box-shadow: inset 0 0 0 3px #5e4a42;
   z-index: 2;
 }
 
@@ -467,7 +467,7 @@ body {
 }
 
 .block-table__row--selected {
-  background: #eff6ff;
+  background: #f7eee7;
 }
 
 .color-dot {
@@ -695,7 +695,7 @@ body {
   }
 
   .block-table__row--selected {
-    background: #1e2d42;
+    background: #3a302b;
   }
 
   .setting-field input,

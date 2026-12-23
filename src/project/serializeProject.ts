@@ -2,8 +2,8 @@ import { validateBlocks } from "../blocks/editBlocks";
 import type { Block } from "../blocks/types";
 import {
   PROJECT_VERSION,
+  normalizeGeneratorSettings,
   validateGeneratorSettings,
-  type GeneratorSettings,
   type ProjectData,
 } from "./types";
 
@@ -87,10 +87,13 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
     return { project: null, errors: ["settings はオブジェクトである必要があります。"] };
   }
 
-  const settings = value.settings as unknown as GeneratorSettings;
-  const settingsErrors = validateGeneratorSettings(settings);
-  if (settingsErrors.length > 0) {
-    return { project: null, errors: ["settings が不正です。", ...settingsErrors] };
+  const settings = normalizeGeneratorSettings(value.settings);
+  if (!settings) {
+    const settingsErrors = validateGeneratorSettings(value.settings);
+    return {
+      project: null,
+      errors: ["settings が不正です。", ...settingsErrors],
+    };
   }
 
   const blockErrors = validateBlocks(blocks, audio.durationSec);
