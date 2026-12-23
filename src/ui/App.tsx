@@ -1,45 +1,217 @@
-import { useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { APP_NAME } from "../appInfo";
 import { analyzeAudioFrames } from "../audio/analyze";
 import { decodeLocalAudio } from "../audio/decode";
 import type { RawAudioAnalysis } from "../audio/types";
-import type { MainChannelMode } from "../project/types";
+import { createDefaultBlocks } from "../blocks/defaultBlocks";
+import {
+  changeBlockType,
+  convertRangeToStop,
+  deleteBlock,
+  mergeAdjacentBlocks,
+  resizeBlockBoundary,
+  splitBlock,
+  validateBlocks,
+} from "../blocks/editBlocks";
+import type { Block, BlockType } from "../blocks/types";
+import { generateMotion } from "../motion/renderMotion";
+import { prepareCsvExport } from "../csv/exportMotion";
+import {
+  DEFAULT_SETTINGS,
+  parsePersistedGeneratorSettings,
+  validateGeneratorSettings,
+  type GeneratorSettings,
+  type ProjectData,
+} from "../project/types";
+import { parseProjectJson, serializeProject } from "../project/serializeProject";
+import { BlockLane } from "./BlockLane";
+import { formatPercent, formatTime } from "./format";
+import { SettingsPanel } from "./SettingsPanel";
+import { StatsPanel } from "./StatsPanel";
+import { Waveform, type TimeRange } from "./Waveform";
 
-function formatDuration(seconds: number): string {
-  if (!Number.isFinite(seconds) || seconds < 0) {
-    return "0:00.0";
+const MAX_UNDO_STEPS = 50;
+const MOTION_DEBOUNCE_MS = 100;
+const SETTINGS_STORAGE_KEY = "sumire.generator-settings.v1";
+
+function loadPersistedSettings(): GeneratorSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    return parsePersistedGeneratorSettings(raw) ?? DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
   }
-  const mins = Math.floor(seconds / 60);
-  const secs = (seconds % 60).toFixed(1).padStart(4, "0");
-  return `${mins}:${secs}`;
 }
 
-function formatPercent(ratio: number): string {
-  return `${(ratio * 100).toFixed(1)}%`;
+function stripExtension(fileName: string): string {
+  const lastDot = fileName.lastIndexOf(".");
+  return lastDot > 0 ? fileName.slice(0, lastDot) : fileName;
+}
+
+function safeOutputSuffix(suffix: string): string {
+  const trimmed = suffix.trim();
+  if (!trimmed || /[<>:"/\\|?*\u0000-\u001F]/.test(trimmed)) {
+    return "_UFO";
+  }
+  return trimmed;
+}
+
+function downloadText(fileName: string, text: string, type: string) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function isSupportedAudioFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  const mime = file.type.toLowerCase();
+  return (
+    mime.startsWith("audio/") ||
+    [".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac", ".opus"].some(
+      (ext) => name.endsWith(ext),
+    )
+  );
+}
+
+function blocksEqual(left: readonly Block[], right: readonly Block[]): boolean {
+  if (left.length !== right.length) {
+    return false;
+  }
+  return left.every((block, index) => {
+    const other = right[index];
+    return (
+      block.id === other.id &&
+      block.type === other.type &&
+      block.startSec === other.startSec &&
+      block.endSec === other.endSec &&
+      block.source === other.source &&
+      block.confidence === other.confidence &&
+      block.note === other.note
+    );
+  });
 }
 
 export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const projectInputRef = useRef<HTMLInputElement | null>(null);
+  const dragStartBlocksRef = useRef<Block[] | null>(null);
+  const boundaryDragMovedRef = useRef(false);
+
   const [rawAudio, setRawAudio] = useState<RawAudioAnalysis | null>(null);
-  const [mainChannelMode, setMainChannelMode] =
-    useState<MainChannelMode>("auto");
-  const [isDragging, setIsDragging] = useState(false);
+  const [blocks, setBlocks] = useState<Block[]>([]);
+  const [pastBlocks, setPastBlocks] = useState<Block[][]>([]);
+  const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
+  const [selection, setSelection] = useState<TimeRange | null>(null);
+  const [settings, setSettings] = useState<GeneratorSettings>(loadPersistedSettings);
+  const [pendingProject, setPendingProject] = useState<ProjectData | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
+
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+
+  // Debounced inputs for motion regeneration so dragging/typing stays responsive on long tracks
+  const [motionInputs, setMotionInputs] = useState<{
+    blocks: Block[];
+    settings: GeneratorSettings;
+  }>({ blocks: [], settings: DEFAULT_SETTINGS });
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      setMotionInputs({ blocks, settings });
+    }, MOTION_DEBOUNCE_MS);
+    return () => window.clearTimeout(timer);
+  }, [blocks, settings]);
 
   const analysis = useMemo(() => {
     if (!rawAudio) {
       return null;
     }
-    return analyzeAudioFrames(rawAudio, { mainChannel: mainChannelMode });
-  }, [rawAudio, mainChannelMode]);
+    return analyzeAudioFrames(rawAudio, {
+      mainChannel: settings.mainChannel,
+      silenceThresholdDb: settings.silenceThresholdDb,
+      gapHangoverSec: settings.gapHangoverSec,
+    });
+  }, [
+    rawAudio,
+    settings.mainChannel,
+    settings.silenceThresholdDb,
+    settings.gapHangoverSec,
+  ]);
+
+  const motion = useMemo(() => {
+    if (!analysis) {
+      return null;
+    }
+    return generateMotion({
+      frames: analysis.frames,
+      blocks: motionInputs.blocks,
+      settings: motionInputs.settings,
+      durationSec: analysis.durationSec,
+    });
+  }, [analysis, motionInputs.blocks, motionInputs.settings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Persistence is optional; the current session remains usable.
+    }
+  }, [settings]);
+
+  const pushUndo = (snapshot: Block[]) => {
+    setPastBlocks((prev) => [...prev.slice(-(MAX_UNDO_STEPS - 1)), snapshot]);
+  };
+
+  const applyBlockEdit = (nextBlocks: Block[]) => {
+    if (blocksEqual(nextBlocks, blocks)) {
+      return;
+    }
+    pushUndo(blocks);
+    setBlocks(nextBlocks);
+    if (
+      selectedBlockId &&
+      !nextBlocks.some((b) => b.id === selectedBlockId)
+    ) {
+      setSelectedBlockId(nextBlocks[0]?.id ?? null);
+    }
+  };
+
+  const handleUndo = () => {
+    setPastBlocks((prev) => {
+      if (prev.length === 0) return prev;
+      const previous = prev[prev.length - 1];
+      setBlocks(previous);
+      if (
+        selectedBlockId &&
+        !previous.some((b) => b.id === selectedBlockId)
+      ) {
+        setSelectedBlockId(previous[0]?.id ?? null);
+      }
+      return prev.slice(0, -1);
+    });
+  };
 
   async function handleFile(file: File | undefined) {
     if (!file) {
       return;
     }
+    if (!isSupportedAudioFile(file)) {
+      setErrorMessage(
+        "対応していないファイル形式です。WAV、MP3、FLAC、M4A、OGG、AAC、または Opus を選択してください。",
+      );
+      return;
+    }
     setErrorMessage(null);
+    setExportMessage(null);
     setIsLoading(true);
     setProgress(0);
 
@@ -47,38 +219,216 @@ export function App() {
       const decoded = await decodeLocalAudio(file, {
         onProgress: (p) => setProgress(p),
       });
+      let nextSettings = settings;
+      let restoredBlocks: Block[] | null = null;
+
+      if (pendingProject) {
+        if (Math.abs(pendingProject.audio.durationSec - decoded.durationSec) > 0.1) {
+          throw new Error(
+            `プロジェクトの音声時間 (${pendingProject.audio.durationSec.toFixed(1)}s) と選択したファイル (${decoded.durationSec.toFixed(1)}s) が一致しません。`,
+          );
+        }
+        nextSettings = pendingProject.settings;
+        restoredBlocks = pendingProject.blocks;
+      }
+
+      const defaultBlocks = restoredBlocks ?? createDefaultBlocks(decoded.durationSec);
       setRawAudio(decoded);
+      setBlocks(defaultBlocks);
+      setSettings(nextSettings);
+      setMotionInputs({ blocks: defaultBlocks, settings: nextSettings });
+      setPastBlocks([]);
+      setSelectedBlockId(defaultBlocks[0]?.id ?? null);
+      setSelection(null);
+      setPendingProject(null);
+      setExportMessage(
+        pendingProject ? "プロジェクトのブロックと設定を復元しました。" : null,
+      );
     } catch (err) {
       const message =
-        err instanceof Error ? err.message : "音声ファイルの読み込みに失敗しました。";
-      setErrorMessage(message);
+        err instanceof Error
+          ? err.message
+          : "音声ファイルの読み込みに失敗しました。";
+      setErrorMessage(
+        err instanceof Error && err.message
+          ? `音声ファイルの読み込みに失敗しました: ${message}`
+          : "音声ファイルの読み込みに失敗しました。",
+      );
       setRawAudio(null);
+      setBlocks([]);
+      setPastBlocks([]);
+      setSelectedBlockId(null);
+      setSelection(null);
     } finally {
       setIsLoading(false);
     }
   }
+
+  const handlePreviewBoundaryResize = (
+    boundaryIndex: number,
+    newTimeSec: number,
+  ) => {
+    if (dragStartBlocksRef.current === null) {
+      dragStartBlocksRef.current = blocks;
+    }
+    setBlocks((prev) => {
+      const next = resizeBlockBoundary(prev, boundaryIndex, newTimeSec);
+      if (!blocksEqual(next, prev)) {
+        boundaryDragMovedRef.current = true;
+      }
+      return next;
+    });
+  };
+
+  const handleCommitBoundaryResize = () => {
+    if (dragStartBlocksRef.current !== null && boundaryDragMovedRef.current) {
+      const snapshot = dragStartBlocksRef.current;
+      pushUndo(snapshot);
+    }
+    dragStartBlocksRef.current = null;
+    boundaryDragMovedRef.current = false;
+  };
+
+  const handleConvertSelectionToStop = () => {
+    if (!selection || selection.endSec - selection.startSec < 0.1) {
+      return;
+    }
+    const next = convertRangeToStop(
+      blocks,
+      selection.startSec,
+      selection.endSec,
+    );
+    applyBlockEdit(next);
+    setSelection(null);
+  };
+
+  const hasValidSelection =
+    selection !== null && selection.endSec - selection.startSec >= 0.1;
+
+  const handleExportCsv = () => {
+    setExportMessage(null);
+    if (!analysis) {
+      setExportMessage("CSVを書き出す前に音声ファイルを読み込んでください。");
+      return;
+    }
+    const prepared = prepareCsvExport({
+      analysis,
+      blocks,
+      settings,
+    });
+    if (!prepared.csvText) {
+      setExportMessage(prepared.errors.join("\n"));
+      return;
+    }
+
+    const baseName = safeOutputSuffix(stripExtension(analysis.fileName));
+    const suffix = safeOutputSuffix(settings.outputSuffix);
+    downloadText(
+      `${baseName}${suffix}.csv`,
+      prepared.csvText,
+      "text/csv;charset=utf-8",
+    );
+    setExportMessage(`CSVを出力しました: ${baseName}${suffix}.csv`);
+  };
+
+  const handleExportProject = () => {
+    setExportMessage(null);
+    if (!analysis) {
+      setExportMessage("プロジェクトを書き出す前に音声ファイルを読み込んでください。");
+      return;
+    }
+    const blockErrors = validateBlocks(blocks, analysis.durationSec);
+    const settingsErrors = validateGeneratorSettings(settings);
+    if (blockErrors.length > 0 || settingsErrors.length > 0) {
+      setExportMessage(
+        ["プロジェクトを出力できません。", ...blockErrors, ...settingsErrors].join("\n"),
+      );
+      return;
+    }
+    const project: ProjectData = {
+      version: 1,
+      audio: {
+        fileName: analysis.fileName,
+        durationSec: analysis.durationSec,
+      },
+      blocks,
+      settings,
+    };
+    const text = serializeProject(project);
+    const fileName = `${stripExtension(analysis.fileName)}.ufocsv.json`;
+    downloadText(fileName, text, "application/json;charset=utf-8");
+    setExportMessage(`プロジェクトを出力しました: ${fileName}`);
+  };
+
+  const handleImportProject = async (file: File | undefined) => {
+    if (!file) return;
+    setExportMessage(null);
+
+    if (!file.name.toLowerCase().endsWith(".json")) {
+      setExportMessage("プロジェクトファイルは .json または .ufocsv.json を選択してください。");
+      return;
+    }
+
+    try {
+      const parsed = parseProjectJson(await file.text());
+      if (!parsed.project) {
+        setExportMessage(
+          ["プロジェクトの読み込みに失敗しました。", ...parsed.errors].join("\n"),
+        );
+        return;
+      }
+
+      if (analysis) {
+        if (Math.abs(parsed.project.audio.durationSec - analysis.durationSec) > 0.1) {
+          setExportMessage(
+            `プロジェクトの音声時間 (${parsed.project.audio.durationSec.toFixed(1)}s) と現在の音声 (${analysis.durationSec.toFixed(1)}s) が一致しません。`,
+          );
+          return;
+        }
+        setBlocks(parsed.project.blocks);
+        setSettings(parsed.project.settings);
+        setMotionInputs({
+          blocks: parsed.project.blocks,
+          settings: parsed.project.settings,
+        });
+        setPastBlocks([]);
+        setSelectedBlockId(parsed.project.blocks[0]?.id ?? null);
+        setSelection(null);
+        setPendingProject(null);
+        setExportMessage("プロジェクトのブロックと設定を復元しました。");
+      } else {
+        setPendingProject(parsed.project);
+        setSettings(parsed.project.settings);
+        setExportMessage(
+          `プロジェクトを読み込みました。対応する音声ファイル「${parsed.project.audio.fileName}」を選択するとブロックと設定を復元します。`,
+        );
+      }
+    } catch {
+      setExportMessage("プロジェクトファイルの読み込みに失敗しました。");
+    }
+  };
 
   return (
     <div className="app-shell">
       <header className="app-header">
         <h1 className="app-title">{APP_NAME}</h1>
         <p className="app-subtitle">
-          ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール（Stage 3: 音声読み込み・解析）
+          ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール（MVP）
         </p>
       </header>
 
       <main className="app-main">
         <section
-          className={`drop-zone${isDragging ? " drop-zone--active" : ""}`}
+          className={`drop-zone${isDraggingFile ? " drop-zone--active" : ""}`}
           aria-label="ローカル音声ファイル読み込み"
           onDragOver={(e) => {
             e.preventDefault();
-            setIsDragging(true);
+            setIsDraggingFile(true);
           }}
-          onDragLeave={() => setIsDragging(false)}
+          onDragLeave={() => setIsDraggingFile(false)}
           onDrop={(e) => {
             e.preventDefault();
-            setIsDragging(false);
+            setIsDraggingFile(false);
             const file = e.dataTransfer.files?.[0];
             void handleFile(file);
           }}
@@ -111,19 +461,33 @@ export function App() {
               }}
             />
 
-            <label className="channel-select">
-              <span>主チャンネル:</span>
-              <select
-                value={mainChannelMode}
-                onChange={(e) =>
-                  setMainChannelMode(e.target.value as MainChannelMode)
-                }
-              >
-                <option value="auto">auto（自動選択）</option>
-                <option value="left">left（左）</option>
-                <option value="right">right（右）</option>
-              </select>
-            </label>
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => projectInputRef.current?.click()}
+            >
+              プロジェクト読込
+            </button>
+            <input
+              ref={projectInputRef}
+              type="file"
+              accept=".json,.ufocsv.json,application/json"
+              className="visually-hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                void handleImportProject(file);
+                e.target.value = "";
+              }}
+            />
+
+            {analysis && (
+              <span className="loaded-file-meta">
+                {analysis.fileName}（{formatTime(analysis.durationSec)} /{" "}
+                {analysis.sampleRate} Hz / {analysis.channelCount} ch / 主ch:{" "}
+                {analysis.selectedMainChannel} / 有声率:{" "}
+                {formatPercent(analysis.voiceActiveRatio)}）
+              </span>
+            )}
           </div>
 
           {isLoading && (
@@ -136,79 +500,135 @@ export function App() {
               読み込みエラー: {errorMessage}
             </p>
           )}
+          {exportMessage && (
+            <pre
+              className={
+                exportMessage.includes("失敗") ||
+                exportMessage.includes("できません") ||
+                exportMessage.includes("一致") ||
+                exportMessage.includes("検証") ||
+                exportMessage.includes("不正")
+                  ? "export-message export-message--error"
+                  : "export-message"
+              }
+            >
+              {exportMessage}
+            </pre>
+          )}
         </section>
 
-        {analysis && (
-          <section className="placeholder-card" aria-label="音声解析サマリー">
-            <h2>解析サマリー</h2>
-            <dl className="summary-grid">
-              <div>
-                <dt>ファイル名</dt>
-                <dd>{analysis.fileName}</dd>
+        {analysis && motion && (
+          <>
+            <section className="panel-card" aria-label="波形・ブロックエディター">
+              <div className="editor-header">
+                <h2>波形・スピード曲線・ブロック編集</h2>
+                {hasValidSelection && selection && (
+                  <div className="selection-actions">
+                    <span className="selection-badge">
+                      選択範囲: {formatTime(selection.startSec)} –{" "}
+                      {formatTime(selection.endSec)}（
+                      {(selection.endSec - selection.startSec).toFixed(1)}s）
+                    </span>
+                    <button
+                      type="button"
+                      className="primary-button"
+                      onClick={handleConvertSelectionToStop}
+                    >
+                      選択範囲を停止ブロックに変換
+                    </button>
+                    <button
+                      type="button"
+                      className="secondary-button"
+                      onClick={() => setSelection(null)}
+                    >
+                      選択解除
+                    </button>
+                  </div>
+                )}
               </div>
-              <div>
-                <dt>再生時間</dt>
-                <dd>{formatDuration(analysis.durationSec)}</dd>
+
+              <Waveform
+                frames={analysis.frames}
+                frameTrace={motion.frameTrace}
+                blocks={blocks}
+                durationSec={analysis.durationSec}
+                selection={selection}
+                onSelectionChange={setSelection}
+              />
+
+              <BlockLane
+                blocks={blocks}
+                durationSec={analysis.durationSec}
+                selectedBlockId={selectedBlockId}
+                canUndo={pastBlocks.length > 0}
+                onSelectBlock={setSelectedBlockId}
+                onPreviewBoundaryResize={handlePreviewBoundaryResize}
+                onCommitBoundaryResize={handleCommitBoundaryResize}
+                onChangeBlockType={(blockId: string, newType: BlockType) =>
+                  applyBlockEdit(changeBlockType(blocks, blockId, newType))
+                }
+                onSplitBlock={(blockId: string, splitSec: number) =>
+                  applyBlockEdit(splitBlock(blocks, blockId, splitSec))
+                }
+                onMergeWithNext={(firstIndex: number) =>
+                  applyBlockEdit(mergeAdjacentBlocks(blocks, firstIndex))
+                }
+                onDeleteBlock={(blockId: string) =>
+                  applyBlockEdit(deleteBlock(blocks, blockId))
+                }
+                onUndo={handleUndo}
+                onResetDefault={() =>
+                  applyBlockEdit(createDefaultBlocks(analysis.durationSec))
+                }
+              />
+            </section>
+
+            <StatsPanel stats={motion.stats} validation={motion.validation} />
+
+            <SettingsPanel settings={settings} onChange={setSettings} />
+
+            <section className="panel-card" aria-label="出力・MVP受け入れ">
+              <div className="export-header">
+                <h2>出力</h2>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleExportCsv}
+                >
+                  CSVを書き出す
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={handleExportProject}
+                >
+                  プロジェクトを書き出す
+                </button>
               </div>
-              <div>
-                <dt>サンプルレート / ch</dt>
-                <dd>
-                  {analysis.sampleRate} Hz / {analysis.channelCount} ch
-                </dd>
-              </div>
-              <div>
-                <dt>デコーダー</dt>
-                <dd>
-                  {analysis.decoder === "wav-chunked"
-                    ? "WAV チャンク解析 (PCM非保持)"
-                    : "Web Audio API"}
-                </dd>
-              </div>
-              <div>
-                <dt>選択された主チャンネル</dt>
-                <dd>
-                  {analysis.selectedMainChannel}（設定: {analysis.mainChannelMode}）
-                </dd>
-              </div>
-              <div>
-                <dt>100ms フレーム数</dt>
-                <dd>{analysis.frames.length.toLocaleString()}</dd>
-              </div>
-              <div>
-                <dt>有声率 (Voice Active)</dt>
-                <dd>{formatPercent(analysis.voiceActiveRatio)}</dd>
-              </div>
-              <div>
-                <dt>推定ノイズフロア</dt>
-                <dd>{analysis.noiseFloorDb.toFixed(1)} dB</dd>
-              </div>
-              <div>
-                <dt>盛り上がり度 (平均 / 最大)</dt>
-                <dd>
-                  {analysis.meanExcitement.toFixed(2)} /{" "}
-                  {analysis.maxExcitement.toFixed(2)}
-                </dd>
-              </div>
-              <div>
-                <dt>左ch (有声率 / 平均RMS)</dt>
-                <dd>
-                  {formatPercent(analysis.leftSummary.activeRatio)} /{" "}
-                  {analysis.leftSummary.rmsMean.toFixed(4)}
-                </dd>
-              </div>
-              <div>
-                <dt>右ch (有声率 / 平均RMS)</dt>
-                <dd>
-                  {formatPercent(analysis.rightSummary.activeRatio)} /{" "}
-                  {analysis.rightSummary.rmsMean.toFixed(4)}
-                </dd>
-              </div>
-            </dl>
-          </section>
+
+              {exportMessage && (
+                <pre className={exportMessage.includes("失敗") || exportMessage.includes("できません") || exportMessage.includes("一致") || exportMessage.includes("検証") || exportMessage.includes("不正") || exportMessage.includes("読み込みに失敗") || exportMessage.includes("対応して") ? "export-message export-message--error" : "export-message"}>
+                  {exportMessage}
+                </pre>
+              )}
+
+              <h3 className="stats-subheading">MVP受け入れチェック</h3>
+              <ul className="acceptance-list">
+                <li>ローカル読み込み: <strong>対応</strong></li>
+                <li>デフォルトブロック 30/30/40: <strong>{blocks.length === 3 && blocks[0].type === "stop" && blocks[1].type === "normal" && blocks[2].type === "finish" ? "現在は一致" : "編集済み"}</strong></li>
+                <li>ブロック境界・種別・範囲編集: <strong>対応</strong></li>
+                <li>数値設定入力: <strong>{validateGeneratorSettings(settings).length === 0 ? "有効" : "警告あり"}</strong></li>
+                <li>統計表示: <strong>対応</strong></li>
+                <li>CSV検証: <strong>{motion.validation.valid ? "検証済み" : "検証エラー"}</strong></li>
+                <li>プロジェクト保存/復元: <strong>対応</strong></li>
+                <li>外部アップロード: <strong>なし</strong></li>
+              </ul>
+            </section>
+          </>
         )}
 
         <div className="stage-note">
-          次のステージ: Stage 4 — Motion generation（モーション生成アルゴリズム）
+          MVP完了 — ローカル編集、CSV出力、プロジェクト保存/読込が利用できます
         </div>
       </main>
     </div>

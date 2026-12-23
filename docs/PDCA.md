@@ -143,6 +143,14 @@ Do not share real audio-work names or private content externally unless necessar
 
 ## 7. Change history
 
+### 2026-12-23 Stage 6
+
+- Completed local CSV/project export and browser settings persistence.
+- Added final block, settings, and motion validation before CSV download.
+- Added clear invalid-project and audio-decode errors.
+- Fixed speed-envelope visualization and temporary numeric-input behavior as Stage 5 review fixes.
+- Change category: UI change / bug fix / MVP workflow completion.
+
 ### 2026-12-23 Documentation version 0.1
 
 - Created English specification, decisions, and PDCA documents.

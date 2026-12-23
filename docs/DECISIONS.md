@@ -113,6 +113,17 @@ Decision:
 - Use text/number inputs, not sliders, because values are not changed frequently.
 - Tune values from feedback on actually generated CSV files.
 
+## Stage 6 export and project files
+
+Decision:
+
+- Export CSV and project JSON as browser downloads; never upload project or audio data.
+- Project JSON stores audio metadata, blocks, and settings, but it does not embed audio samples.
+- When importing a project before loading audio, restore it only after the user loads audio with matching duration.
+- When importing over already loaded audio, require duration agreement within 0.1 seconds.
+- Persist settings in browser local storage as an optional convenience; project JSON remains the portable copy.
+- Block final CSV export if block, settings, or motion validation fails.
+
 ## Platform and implementation division
 
 Options considered: Electron, local web app, Muse Space.

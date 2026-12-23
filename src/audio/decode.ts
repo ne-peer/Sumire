@@ -139,7 +139,14 @@ export async function decodeLocalAudio(
 
   const audioCtx = new AudioCtx();
   try {
-    const decoded = await audioCtx.decodeAudioData(arrayBuffer);
+    let decoded: AudioBuffer;
+    try {
+      decoded = await audioCtx.decodeAudioData(arrayBuffer);
+    } catch {
+      throw new Error(
+        "このブラウザでデコードできない音声形式または破損したファイルです。",
+      );
+    }
     options.onProgress?.(0.85);
     const result = extractFramesFromAudioBuffer(decoded, fileName);
     options.onProgress?.(1);
