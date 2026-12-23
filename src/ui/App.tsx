@@ -25,6 +25,7 @@ import {
 } from "../project/types";
 import { parseProjectJson, serializeProject } from "../project/serializeProject";
 import { decideFileIntake } from "../project/fileIntake";
+import { lookupMotionState } from "../motion/playback";
 import { BlockLane } from "./BlockLane";
 import { formatPercent, formatTime } from "./format";
 import { SettingsPanel } from "./SettingsPanel";
@@ -102,6 +103,9 @@ function blocksEqual(left: readonly Block[], right: readonly Block[]): boolean {
 export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
   const projectInputRef = useRef<HTMLInputElement | null>(null);
+  const mediaRef = useRef<HTMLAudioElement | null>(null);
+  const mediaUrlRef = useRef<string | null>(null);
+  const playheadUpdateRef = useRef(0);
   const dragStartBlocksRef = useRef<Block[] | null>(null);
   const boundaryDragMovedRef = useRef(false);
 
@@ -118,6 +122,12 @@ export function App() {
   const [isLoading, setIsLoading] = useState(false);
   const [progress, setProgress] = useState(0);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
+  const [playbackTime, setPlaybackTime] = useState(0);
+  const [isPlaying, setIsPlaying] = useState(false);
+  const [playbackRate, setPlaybackRate] = useState(1);
+  const [rangeLoopEnabled, setRangeLoopEnabled] = useState(false);
+  const [playbackUnavailable, setPlaybackUnavailable] = useState(false);
 
   // Debounced inputs for motion regeneration so dragging/typing stays responsive on long tracks
   const [motionInputs, setMotionInputs] = useState<{
@@ -160,6 +170,11 @@ export function App() {
     });
   }, [analysis, motionInputs.blocks, motionInputs.settings]);
 
+  const currentMotion = useMemo(() => {
+    if (!motion) return null;
+    return lookupMotionState(motion.frameTrace, blocks, playbackTime);
+  }, [motion, blocks, playbackTime]);
+
   useEffect(() => {
     try {
       localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
@@ -167,6 +182,41 @@ export function App() {
       // Persistence is optional; the current session remains usable.
     }
   }, [settings]);
+
+  useEffect(() => {
+    return () => {
+      if (mediaUrlRef.current) {
+        URL.revokeObjectURL(mediaUrlRef.current);
+        mediaUrlRef.current = null;
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isPlaying) return;
+    let raf = 0;
+    const update = () => {
+      const media = mediaRef.current;
+      if (media) {
+        const nextTime = media.currentTime;
+        if (
+          rangeLoopEnabled &&
+          selection &&
+          selection.endSec > selection.startSec &&
+          nextTime >= selection.endSec
+        ) {
+          media.currentTime = selection.startSec;
+          setPlaybackTime(selection.startSec);
+        } else if (performance.now() - playheadUpdateRef.current >= 80) {
+          playheadUpdateRef.current = performance.now();
+          setPlaybackTime(nextTime);
+        }
+      }
+      raf = window.requestAnimationFrame(update);
+    };
+    raf = window.requestAnimationFrame(update);
+    return () => window.cancelAnimationFrame(raf);
+  }, [isPlaying, rangeLoopEnabled, selection]);
 
   const pushUndo = (snapshot: Block[]) => {
     setPastBlocks((prev) => [...prev.slice(-(MAX_UNDO_STEPS - 1)), snapshot]);
@@ -238,6 +288,15 @@ export function App() {
       }
 
       const defaultBlocks = restoredBlocks ?? createDefaultBlocks(decoded.durationSec);
+      if (mediaUrlRef.current) {
+        URL.revokeObjectURL(mediaUrlRef.current);
+      }
+      const nextMediaUrl = URL.createObjectURL(file);
+      mediaUrlRef.current = nextMediaUrl;
+      setPlaybackUrl(nextMediaUrl);
+      setPlaybackTime(0);
+      setIsPlaying(false);
+      setPlaybackUnavailable(false);
       setRawAudio(decoded);
       setBlocks(defaultBlocks);
       setSettings(nextSettings);
@@ -300,6 +359,62 @@ export function App() {
     );
     applyBlockEdit(next);
     setSelection(null);
+  };
+
+  const seekTo = (timeSec: number) => {
+    if (!analysis) return;
+    const clamped = Math.max(0, Math.min(analysis.durationSec, timeSec));
+    const media = mediaRef.current;
+    if (media) media.currentTime = clamped;
+    setPlaybackTime(clamped);
+  };
+
+  const togglePlayback = async () => {
+    const media = mediaRef.current;
+    if (!media) return;
+    if (media.paused) {
+      if (
+        rangeLoopEnabled &&
+        selection &&
+        selection.endSec > selection.startSec &&
+        (media.currentTime < selection.startSec || media.currentTime >= selection.endSec)
+      ) {
+        media.currentTime = selection.startSec;
+        setPlaybackTime(selection.startSec);
+      }
+      try {
+        await media.play();
+        setIsPlaying(true);
+      } catch {
+        setPlaybackUnavailable(true);
+      }
+    } else {
+      media.pause();
+      setIsPlaying(false);
+    }
+  };
+
+  const handleSplitAtPlayhead = () => {
+    const block = blocks.find(
+      (candidate) =>
+        playbackTime >= candidate.startSec && playbackTime < candidate.endSec,
+    );
+    if (!block) return;
+    applyBlockEdit(splitBlock(blocks, block.id, playbackTime));
+  };
+
+  const handleStopAtPlayhead = () => {
+    const range =
+      selection && selection.endSec > selection.startSec
+        ? selection
+        : {
+            startSec: Math.max(0, playbackTime - 0.5),
+            endSec: analysis
+              ? Math.min(analysis.durationSec, playbackTime + 0.5)
+              : playbackTime + 0.5,
+          };
+    if (range.endSec - range.startSec < 0.1) return;
+    applyBlockEdit(convertRangeToStop(blocks, range.startSec, range.endSec));
   };
 
   const hasValidSelection =
@@ -583,6 +698,102 @@ export function App() {
                 )}
               </div>
 
+              <section className="playback-panel" aria-label="再生・シミュレーション">
+                <audio
+                  ref={mediaRef}
+                  src={playbackUrl ?? undefined}
+                  preload="metadata"
+                  onLoadedMetadata={() => setPlaybackUnavailable(false)}
+                  onError={() => setPlaybackUnavailable(true)}
+                  onTimeUpdate={(event) => {
+                    setPlaybackTime(event.currentTarget.currentTime);
+                  }}
+                  onPause={() => setIsPlaying(false)}
+                  onPlay={() => setIsPlaying(true)}
+                  onEnded={() => setIsPlaying(false)}
+                />
+                <div className="playback-controls">
+                  <button type="button" className="primary-button" onClick={() => void togglePlayback()} disabled={!playbackUrl}>
+                    {isPlaying ? "停止" : "再生"}
+                  </button>
+                  <button type="button" className="secondary-button" onClick={() => seekTo(playbackTime - 5)} disabled={!playbackUrl}>
+                    -5秒
+                  </button>
+                  <button type="button" className="secondary-button" onClick={() => seekTo(playbackTime + 5)} disabled={!playbackUrl}>
+                    +5秒
+                  </button>
+                  <label className="playback-rate">
+                    再生速度
+                    <select
+                      value={playbackRate}
+                      onChange={(event) => {
+                        const rate = Number(event.target.value);
+                        setPlaybackRate(rate);
+                        if (mediaRef.current) mediaRef.current.playbackRate = rate;
+                      }}
+                    >
+                      {[0.5, 0.75, 1, 1.25, 1.5, 2].map((rate) => (
+                        <option key={rate} value={rate}>{rate}x</option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="range-loop">
+                    <input
+                      type="checkbox"
+                      checked={rangeLoopEnabled}
+                      onChange={(event) => setRangeLoopEnabled(event.target.checked)}
+                      disabled={!hasValidSelection}
+                    />
+                    選択範囲ループ
+                  </label>
+                  <button type="button" className="secondary-button" onClick={handleSplitAtPlayhead}>
+                    再生位置で分割
+                  </button>
+                  <button type="button" className="secondary-button" onClick={handleStopAtPlayhead}>
+                    再生位置を停止
+                  </button>
+                </div>
+                <input
+                  className="playback-seek"
+                  type="range"
+                  min="0"
+                  max={analysis.durationSec}
+                  step="0.1"
+                  value={Math.min(playbackTime, analysis.durationSec)}
+                  onChange={(event) => seekTo(Number(event.target.value))}
+                  aria-label="再生位置"
+                  disabled={!playbackUrl}
+                />
+                {playbackUnavailable && (
+                  <p className="error-text" role="alert">
+                    このブラウザでは音声再生できません。解析・編集・CSV出力は使用できます。
+                  </p>
+                )}
+                {currentMotion && (
+                  <div className="motion-status">
+                    <div
+                      className={`speed-meter${currentMotion.direction === 1 ? " speed-meter--left" : ""}`}
+                      aria-label={`現在速度 ${currentMotion.signedSpeed}`}
+                    >
+                      <span className="speed-meter__center" />
+                      <span
+                        className="speed-meter__needle"
+                        style={{
+                          left: `${50 + (currentMotion.signedSpeed / 90) * 45}%`,
+                        }}
+                      />
+                    </div>
+                    <dl className="motion-status__details">
+                      <div><dt>再生位置</dt><dd>{formatTime(playbackTime)}</dd></div>
+                      <div><dt>速度</dt><dd>{currentMotion.signedSpeed > 0 ? "+" : ""}{currentMotion.signedSpeed}</dd></div>
+                      <div><dt>方向</dt><dd>{currentMotion.isStopped ? "停止" : currentMotion.direction === 0 ? "時計回り / 右" : "反時計回り / 左"}</dd></div>
+                      <div><dt>ブロック</dt><dd>{currentMotion.block ? currentMotion.block.type : "-"}</dd></div>
+                      <div><dt>状態</dt><dd>{currentMotion.isStopped ? (currentMotion.restReason === "stop-block" ? "停止ブロック" : "休憩") : "稼働"}</dd></div>
+                    </dl>
+                  </div>
+                )}
+              </section>
+
               <Waveform
                 frames={analysis.frames}
                 frameTrace={motion.frameTrace}
@@ -590,6 +801,8 @@ export function App() {
                 durationSec={analysis.durationSec}
                 selection={selection}
                 onSelectionChange={setSelection}
+                playheadTime={playbackTime}
+                onSeek={seekTo}
               />
 
               <BlockLane
@@ -597,6 +810,7 @@ export function App() {
                 durationSec={analysis.durationSec}
                 selectedBlockId={selectedBlockId}
                 canUndo={pastBlocks.length > 0}
+                playheadTime={playbackTime}
                 onSelectBlock={setSelectedBlockId}
                 onPreviewBoundaryResize={handlePreviewBoundaryResize}
                 onCommitBoundaryResize={handleCommitBoundaryResize}

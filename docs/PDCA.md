@@ -154,6 +154,13 @@ Do not share real audio-work names or private content externally unless necessar
 
 ## 7. Change history
 
+### 2026-12-23 Stage 8
+
+- Added integrated browser playback, seek controls, range loop, synchronized playhead, and signed current-motion meter.
+- Added split-at-playhead and stop conversion helpers using existing block operations.
+- Added synthetic tests for motion-state lookup and waveform click-versus-drag decisions.
+- Change category: UI change / feature addition.
+
 ### 2026-12-23 Stage 7
 
 - Added unified drag/drop classification for audio, project JSON, unsupported files, and mixed audio/project intake.

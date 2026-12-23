@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import type { AudioFrame } from "../audio/types";
 import type { Block } from "../blocks/types";
 import type { MotionFrameTrace } from "../motion/renderMotion";
+import { decideWaveformPointerAction } from "../motion/playback";
 
 export interface TimeRange {
   startSec: number;
@@ -15,6 +16,8 @@ interface WaveformProps {
   durationSec: number;
   selection: TimeRange | null;
   onSelectionChange: (range: TimeRange | null) => void;
+  playheadTime: number;
+  onSeek: (timeSec: number) => void;
 }
 
 const CANVAS_HEIGHT = 180;
@@ -27,11 +30,14 @@ export function Waveform({
   durationSec,
   selection,
   onSelectionChange,
+  playheadTime,
+  onSeek,
 }: WaveformProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [width, setWidth] = useState(800);
   const dragStartSecRef = useRef<number | null>(null);
+  const dragStartXRef = useRef<number | null>(null);
 
   useEffect(() => {
     const el = containerRef.current;
@@ -235,7 +241,17 @@ export function Waveform({
       ctx.lineWidth = 1.5;
       ctx.strokeRect(sx + 0.5, 0.5, Math.max(1, ex - sx - 1), CANVAS_HEIGHT - 1);
     }
-  }, [frames, frameTrace, blocks, durationSec, width, selection]);
+
+    if (playheadTime >= 0 && playheadTime <= durationSec) {
+      const px = (playheadTime / durationSec) * width;
+      ctx.strokeStyle = isDark ? "#fef08a" : "#b45309";
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(px + 0.5, 0);
+      ctx.lineTo(px + 0.5, CANVAS_HEIGHT);
+      ctx.stroke();
+    }
+  }, [frames, frameTrace, blocks, durationSec, width, selection, playheadTime]);
 
   const timeFromClientX = (clientX: number): number => {
     const canvas = canvasRef.current;
@@ -264,6 +280,7 @@ export function Waveform({
           e.currentTarget.setPointerCapture(e.pointerId);
           const start = timeFromClientX(e.clientX);
           dragStartSecRef.current = start;
+          dragStartXRef.current = e.clientX;
           onSelectionChange({ startSec: start, endSec: start });
         }}
         onPointerMove={(e) => {
@@ -278,16 +295,25 @@ export function Waveform({
           const end = timeFromClientX(e.clientX);
           const start = dragStartSecRef.current;
           dragStartSecRef.current = null;
+          const startX = dragStartXRef.current;
+          dragStartXRef.current = null;
           const startSec = Math.min(start, end);
           const endSec = Math.max(start, end);
-          if (Math.abs(endSec - startSec) < 0.1) {
+          if (
+            startX !== null &&
+            decideWaveformPointerAction(e.clientX - startX) === "seek"
+          ) {
             onSelectionChange(null);
-          } else {
+            onSeek(start);
+          } else if (Math.abs(endSec - startSec) >= 0.1) {
             onSelectionChange({ startSec, endSec });
+          } else {
+            onSelectionChange(null);
           }
         }}
         onPointerCancel={() => {
           dragStartSecRef.current = null;
+          dragStartXRef.current = null;
           onSelectionChange(null);
         }}
       />

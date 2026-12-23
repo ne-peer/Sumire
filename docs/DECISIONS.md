@@ -134,6 +134,17 @@ Decision:
 - Keep dedicated audio/project file pickers as alternatives to drag/drop.
 - Do not present project JSON as unsupported audio; show supported formats and project JSON in unsupported-file guidance.
 
+## Stage 8 integrated playback and motion simulation
+
+Decision:
+
+- Keep playback and simulation in the editing screen. The loaded local file is exposed only through a browser object URL and revoked when replaced or unmounted.
+- Use current-time lookup against generated motion frame traces for the signed speed and block/rest state.
+- Direction `0` is positive (clockwise/right) and direction `1` is negative (counterclockwise/left) in the signed meter.
+- A short waveform click seeks; a pointer drag beyond the click threshold selects a range.
+- Range loop, split at playhead, and stop conversion use existing block operations and undo behavior.
+- Throttle playhead React updates to avoid animation-frame-rate full rerenders.
+
 ## Platform and implementation division
 
 Options considered: Electron, local web app, Muse Space.

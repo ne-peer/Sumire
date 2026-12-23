@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 7 complete; Stages 8–10 planned from real-track feedback
+- Phase: Stage 8 complete; Stage 9 and Stage 10 planned
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 8 integrated playback and motion simulation
+- Next task: Stage 9 seeded motion variation
 
 ## Current decisions
 
@@ -26,6 +26,37 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-23 Stage 8: Integrated playback and motion simulation
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - Retained the loaded local file through a browser object URL for playback and revoked it on replacement/unmount.
+  - Added play/pause, ±5-second seek, seek bar, playback-rate selection, and selected-range loop.
+  - Added synchronized playhead lines across the waveform and block lane.
+  - Added a center-origin signed speed meter: direction 0 is positive/right and direction 1 is negative/left.
+  - Added current direction, speed, block type, rest/stop state derived from playback time and latest generated motion.
+  - Added waveform short-click seek versus drag-range selection.
+  - Added split-at-playhead and easy stop conversion for playhead or selected range.
+  - Added playback-unavailable messaging when a locally analyzable file cannot be played by the browser.
+  - Throttled playhead state updates to avoid animation-frame-rate React rerenders.
+  - Did not implement seeded motion variation or Stage 10 documentation acceptance.
+- Files changed:
+  - Added `src/motion/playback.ts`, `src/motion/playback.test.ts`
+  - Updated `src/ui/App.tsx`, `src/ui/Waveform.tsx`, `src/ui/BlockLane.tsx`, `src/index.css`, `README.md`, `docs/SPEC.md`, `docs/DECISIONS.md`, `docs/PDCA.md`, `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 9 test files, 58 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Playback availability depends on browser media support; analysis/export remain available on decode-only formats.
+  - Seeded bounded rest/reversal/speed variation remains deferred to Stage 9.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Stage 9 in `docs/IMPLEMENTATION_PLAN.md`: seeded motion variation.
 
 ### 2026-12-23 Stage 7: Unified file intake
 
@@ -359,7 +390,7 @@ Known issues:
 
 ## Next recommended task
 
-Implement Stage 8 from `docs/IMPLEMENTATION_PLAN.md`: integrated playback and motion simulation. Do not implement Stage 9 or Stage 10 in the same checkpoint.
+Implement Stage 9 from `docs/IMPLEMENTATION_PLAN.md`: seeded motion variation. Do not implement Stage 10 in the same checkpoint.
 
 ## Handoff template
 

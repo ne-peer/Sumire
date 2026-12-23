@@ -241,6 +241,114 @@ body {
   user-select: none;
 }
 
+.block-lane__playhead {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: #b45309;
+  z-index: 6;
+  pointer-events: none;
+  box-shadow: 0 0 2px rgba(0, 0, 0, 0.5);
+}
+
+.playback-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.65rem;
+  margin-bottom: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid #dbe3ec;
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.playback-panel audio {
+  display: none;
+}
+
+.playback-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.playback-rate,
+.range-loop {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+}
+
+.playback-rate select {
+  padding: 0.35rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+}
+
+.playback-seek {
+  width: 100%;
+}
+
+.motion-status {
+  display: grid;
+  grid-template-columns: minmax(180px, 280px) 1fr;
+  align-items: center;
+  gap: 1rem;
+}
+
+.speed-meter {
+  position: relative;
+  height: 28px;
+  border: 1px solid #cbd5e1;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #dcfce7 0%, #f8fafc 50%, #fee2e2 100%);
+  overflow: hidden;
+}
+
+.speed-meter__center {
+  position: absolute;
+  left: 50%;
+  top: 3px;
+  bottom: 3px;
+  width: 2px;
+  background: #64748b;
+  transform: translateX(-50%);
+}
+
+.speed-meter__needle {
+  position: absolute;
+  top: 5px;
+  width: 8px;
+  height: 16px;
+  margin-left: -4px;
+  border-radius: 3px;
+  background: #ea580c;
+  transition: left 80ms linear;
+}
+
+.motion-status__details {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(100px, 1fr));
+  gap: 0.5rem;
+  margin: 0;
+}
+
+.motion-status__details dt {
+  color: #64748b;
+  font-size: 0.75rem;
+}
+
+.motion-status__details dd {
+  margin: 0.1rem 0 0;
+  font-size: 0.86rem;
+  font-weight: 700;
+}
+
 .block-segment {
   position: absolute;
   top: 0;
@@ -619,5 +727,25 @@ body {
     background: #3b1d20;
     border-color: #7f1d1d;
     color: #fca5a5;
+  }
+
+  .playback-panel {
+    background: #252e3c;
+    border-color: #3a4659;
+  }
+
+  .playback-rate select {
+    background: #14181f;
+    color: #e6ebf2;
+    border-color: #3a4659;
+  }
+
+  .speed-meter {
+    border-color: #3a4659;
+    background: linear-gradient(90deg, #14532d 0%, #252e3c 50%, #7f1d1d 100%);
+  }
+
+  .motion-status__details dt {
+    color: #9aa7b8;
   }
 }

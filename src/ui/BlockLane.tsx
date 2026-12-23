@@ -12,6 +12,7 @@ interface BlockLaneProps {
   durationSec: number;
   selectedBlockId: string | null;
   canUndo: boolean;
+  playheadTime: number;
   onSelectBlock: (id: string) => void;
   onPreviewBoundaryResize: (boundaryIndex: number, newTimeSec: number) => void;
   onCommitBoundaryResize: () => void;
@@ -28,6 +29,7 @@ export function BlockLane({
   durationSec,
   selectedBlockId,
   canUndo,
+  playheadTime,
   onSelectBlock,
   onPreviewBoundaryResize,
   onCommitBoundaryResize,
@@ -140,6 +142,13 @@ export function BlockLane({
             </div>
           );
         })}
+        {playheadTime >= 0 && durationSec > 0 && (
+          <div
+            className="block-lane__playhead"
+            style={{ left: `${(playheadTime / durationSec) * 100}%` }}
+            aria-hidden="true"
+          />
+        )}
       </div>
 
       <div className="block-toolbar">
