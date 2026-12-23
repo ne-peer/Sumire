@@ -142,3 +142,7 @@ A task is done when:
 4. `docs/STATE.md` is updated for the next agent.
 5. Any specification or decision change is recorded in the appropriate document.
 6. The final report states what changed, what was verified, and what remains.
+
+## Final report
+
+Keep the final report concise, normally within 20 lines. Put detailed handoff information in `docs/STATE.md`, not in the chat report. Report only completion status, test/build results, known issues, important design decisions needing review, suggested commit message, and exact next stage. Do not list every changed file or repeat implementation details already recorded in `docs/STATE.md`. Expand only when a design decision materially affects product behavior, user experience, safety, or later stages.
