@@ -1,0 +1,183 @@
+# Decisions and Rationale
+
+This document records why the specification looks the way it does. Future agents must read it before changing product behavior.
+
+## 2026-12-23: Local generator instead of direct generation
+
+The user regularly uses UFOTW and wants CSV files generated from audio.
+
+Options considered:
+
+- Sumire generates each CSV directly.
+- Build a local generator.
+
+Decision: build a local generator.
+
+Reasons:
+
+- Uploading audio every time wastes tokens and effort.
+- The user does not want audio taken outside the local environment.
+- A local tool can regenerate CSV files repeatedly with the same rules.
+
+Playback uses Dankelheit. Intiface Central is available but does not affect CSV generation.
+
+## Sample analysis and time-unit correction
+
+Two sample CSV files were analyzed.
+
+Sample 1 is a long story/explanation/dialogue track and is the preferred movement reference. Its direction hold median is 4.0 seconds.
+
+Sample 2 is a short finish-oriented track with different dialogue in the left and right channels. Its speed is high, but its direction hold median is 0.5 seconds.
+
+The CSV time unit was initially misread as 10 ms. This was corrected to 100 ms because sample 2 ends at time `4140`, exactly matching its 414.0-second audio duration.
+
+This correction matters: sample 1's median direction hold is 4.0 seconds, not 0.4 seconds, matching the user's preference for longer rotation in one direction.
+
+## Track types and blocks
+
+Sample 1 and sample 2 differ in nature: story/explanation versus finish. Asset-level presets were considered, but the user prefers adjusting blocks within one track.
+
+Decision:
+
+- Support block types: stop, tease, normal, finish.
+- Allow GUI dragging of block boundaries.
+- Allow splitting and changing blocks manually.
+- Use default blocks of 30% stop, 30% normal, 40% finish.
+
+Silence-only auto-segmentation was rejected. Audio works rarely have long silence, and explanation sections should stop while play sections move. Silence-only segmentation would create tiny blocks and make manual correction difficult.
+
+## Speed gradient and limits
+
+Decision:
+
+- Normal speed gradient: 30–80.
+- Absolute generated limits: 20–90.
+- Adjust speed using later track position, loudness, speech continuity, and related excitement signals.
+
+The attachment coefficient is not included in the generator. Dankelheit applies the coefficient during playback. Typical playback coefficients are 30–60% for a high-stimulation attachment and 60–80% for a low-stimulation attachment.
+
+The 20–90 generated limits exist so coefficient adjustment does not make playback absurdly slow or fast.
+
+## Stimulation model
+
+User-provided premises:
+
+- Longer rotation in one direction produces stronger stimulation.
+- Stimulation strength depends on speed plus rotation duration.
+- Frequent direction reversal does not meaningfully increase stimulation.
+- Excessive reversal becomes repeated micro-stops and can make stimulation almost disappear.
+- Minimum direction hold should be about 1 second.
+- Teasing can work at low speed without stopping.
+- Finish movement still needs moderate rests because continuous movement can numb sensation and reduce sensitivity.
+
+Decision:
+
+- Minimum direction hold: 1.0 second.
+- Do not copy sample 2's 0.5-second reversals as normal behavior.
+- Use one consistent stimulation-load/rest rule across block types.
+- Higher speed accumulates load faster and rests sooner.
+
+Rejected alternative: make tease blocks rest more and finish blocks rest less as a simple block-based rule. This conflicts with the user's feedback that slow teasing does not need stops and finish still needs rests.
+
+## Context assist
+
+Transcription plus LLM analysis was considered for automatic block assignment.
+
+Explicit cues such as “start” or onomatopoeia may be easy to detect, but complex works may not contain clear cues. Estimated performance was roughly 70–80% overall block-label agreement, with many tracks still needing manual boundary correction.
+
+Decision:
+
+- Context assist is a future feature.
+- Design the block model so suggestions can be added later.
+- Context assist must propose blocks with confidence and reason.
+- It must not silently finalize uncertain blocks.
+- MVP uses waveform analysis and manual block editing.
+
+## Generation philosophy
+
+Core philosophy:
+
+> Prefer moving over stopping awkwardly.
+
+Japanese original: 「変に止まるくらいなら動いている方がいい」
+
+The passing level is to keep moving while speech is present. Then the user manually stops silence or sections that clearly should not move.
+
+The main product challenge is how high the initial automatic generation score can start and how feedback improves it.
+
+## Threshold settings
+
+Decision:
+
+- Include threshold inputs from the MVP.
+- Use text/number inputs, not sliders, because values are not changed frequently.
+- Tune values from feedback on actually generated CSV files.
+
+## Platform and implementation division
+
+Options considered: Electron, local web app, Muse Space.
+
+Decision:
+
+- Platform: local web app.
+- Implementation: external AI coding agents, mainly within free tiers.
+- Sumire maintains specification, history, evaluation, and PDCA.
+
+Reasons:
+
+- Local web app keeps audio local.
+- Waveform and drag editing are practical in a browser.
+- The frontend can later be wrapped with Tauri or Electron.
+- Muse Space is less suitable for local files, project persistence, folder processing, and future local ASR integration.
+- Electron is heavier than needed for the MVP.
+
+## Multi-agent development
+
+The user may switch frequently between AI coding tools to stay within free tiers.
+
+Decision:
+
+- Repository documents are the shared memory between agents.
+- `AGENTS.md` tells each agent which documents to read.
+- `docs/STATE.md` records current state and handoff notes.
+- Repository technical documents are maintained in English only.
+- Japanese history and nuance are maintained outside the repository by Sumire to avoid double maintenance.
+- Agents must not edit the same files simultaneously.
+- Each substantial task must update state and relevant decision/PDCA documents.
+
+## Rejected alternatives
+
+### Direct CSV generation by Sumire for every track
+
+Rejected because of upload effort, token use, and privacy.
+
+### Silence-only segmentation
+
+Rejected because it creates tiny blocks and does not understand explanation versus play sections.
+
+### Attachment coefficient in the generator
+
+Rejected because it would require regenerating CSV files per attachment and complicate the rule set. Adjust during playback instead.
+
+### Fine direction reversal for finish
+
+Rejected because repeated micro-stops weaken stimulation.
+
+### Muse Space as the main platform
+
+Rejected because local files, persistence, batch processing, and future local ASR are better served by a local web app.
+
+### Electron from the start
+
+Rejected for MVP weight. Reconsider Tauri/Electron only when native capabilities become necessary.
+
+## Open questions
+
+- Exact Dankelheit CSV file-association rule
+- Priority of non-WAV formats
+- Exact stimulation-load formula and defaults
+- Exact silence threshold defaults
+- Fine-tuning of speed ranges
+- Asset-level presets
+- Batch processing
+- Context-assist timing

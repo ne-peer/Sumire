@@ -1,0 +1,603 @@
+# UFOTW CSV Local Generator Specification
+
+- Version: 0.1
+- Date: 2026-12-23
+- Status: MVP specification
+- Canonical language: English
+
+## 1. Purpose
+
+Build a local web app that generates a UFOSA-compatible CSV file for UFOTW from a local audio file.
+
+Both sides use the same movement. Playback is performed with Dankelheit. Intiface Central is installed on the user's PC, but it is not part of the MVP.
+
+Audio must not leave the user's PC. Loading, decoding, analysis, editing, and CSV generation must all happen locally in the browser.
+
+## 2. Product philosophy
+
+The central design principle is:
+
+> Prefer moving over stopping awkwardly.
+
+Japanese original: 「変に止まるくらいなら動いている方がいい」
+
+For works without a dedicated CSV, the user previously played a predefined template CSV while listening to another audio track. Therefore, even without context understanding, the generator reaches a passing level if it keeps moving while speech is present and follows the waveform reasonably well.
+
+The user can then manually convert silence, explanation sections, or other unsuitable ranges into stop blocks.
+
+When the algorithm is uncertain, prefer low-speed movement over stopping.
+
+## 3. Platform
+
+Use a local web app.
+
+Recommended stack:
+
+- React
+- TypeScript
+- Vite
+- Canvas or SVG for waveform and block editing
+- Web Audio API for decoding
+- Web Worker for heavy analysis if needed
+
+Do not use a hosted Muse Space as the main platform. Do not start with Electron. If native file handling or folder batch processing becomes necessary later, wrap the same frontend with Tauri or Electron.
+
+Future transcription and local-LLM context assist must be possible without redesigning the block model or motion renderer.
+
+## 4. MVP scope
+
+### Included
+
+- Load one local audio file by drag and drop or file picker.
+- WAV support is mandatory. Support MP3, FLAC, M4A, and other formats when the browser can decode them.
+- Display waveform.
+- Analyze audio:
+  - main channel
+  - voice activity
+  - loudness
+  - speech continuity
+  - excitement score
+- Generate default blocks:
+  - first 30%: stop
+  - middle 30%: normal
+  - remaining 40%: finish
+- Edit blocks:
+  - drag boundaries
+  - split blocks
+  - merge or delete blocks
+  - change block type
+  - select a range and convert it to a stop block
+  - undo/redo if feasible
+- Edit thresholds through text/number inputs.
+- Display generated-motion statistics.
+- Export CSV.
+- Export and import project JSON.
+- Persist settings locally.
+
+### Excluded from MVP
+
+- Transcription
+- LLM context assist
+- Attachment coefficient correction
+- Intiface Central integration
+- Direct Dankelheit control
+- Folder batch processing
+- Cloud sync
+- Accounts
+- Analytics or telemetry
+
+## 5. CSV format
+
+The CSV has no header and three integer columns:
+
+```csv
+time,direction,speed
+```
+
+Example rows:
+
+```csv
+2567,0,20
+2617,1,20
+2627,0,20
+2687,0,0
+```
+
+Rules:
+
+- Time unit: 100 ms. For example, `4140` means 414.0 seconds.
+- Direction: `0` or `1`.
+- Speed: `0`, or an integer from 20 to 90.
+- Normal speed gradient: 30 to 80.
+- Encoding: UTF-8 with BOM.
+- Line endings: CRLF.
+- Time must be strictly increasing.
+- Emit a row when state changes.
+- Final row must have speed `0`.
+- Do not emit unnecessary duplicate state rows.
+
+Default output name:
+
+```text
+<audio basename>_UFO.csv
+```
+
+The suffix must be configurable because the exact Dankelheit file-association rule is not yet confirmed.
+
+Default project name:
+
+```text
+<audio basename>.ufocsv.json
+```
+
+## 6. Reference samples
+
+### Sample 1: long story track
+
+- Audio: WAV, stereo, 39:27, no sound effects, dialogue only.
+- Nature: long track with story, explanation, and dialogue.
+- CSV range: 4:16.7 to 38:17.3.
+- Rows: 1,016.
+- Active ratio: about 72.7%.
+- Mean active speed: about 32.2.
+- Median active speed: 30.
+- Maximum speed: 65, mainly near the end.
+- Direction flips: 312.
+- Direction hold: median 4.0 seconds, mean about 6.5 seconds.
+- Active run: median 24 seconds.
+- Speed often ramps gradually in 0.4-second steps around 25–35.
+
+This sample is the preferred movement reference. In particular, relatively long rotation in one direction feels good. Excessively frequent reversal can feel poor.
+
+### Sample 2: short finish track
+
+- Audio: WAV, stereo, 6:54, no sound effects.
+- Nature: short finish-oriented track.
+- Left and right channels contain different dialogue.
+- CSV starts at 2:24.6.
+- Active movement ends at 5:50.5.
+- Final CSV time is 414.0 seconds, exactly matching the audio duration.
+- Rows: 369.
+- Speed range: 53–85 plus 0.
+- Median active speed: 85.
+- Direction flips: 329.
+- Direction hold: median 0.5 seconds.
+- Active run: median 0.9 seconds.
+
+This sample may be used as a reference for intensity, but its 0.5-second reversals must not be copied as normal behavior because they conflict with the stimulation model below.
+
+### Different left/right dialogue
+
+When left and right channels contain different speech, analysis may lean toward either side.
+
+For the MVP, choose one main channel per track based on voice activity and energy, then keep it fixed. Do not switch the main channel whenever dialogue changes sides. The other channel may be used as a secondary cue for simultaneous speech or excitement.
+
+## 7. Stimulation model
+
+These requirements are based on the user's physical feedback and must not be treated as optional tuning details.
+
+### Speed and rotation duration
+
+Stimulation strength depends on both speed and how long rotation continues in one direction. Longer rotation in one direction produces stronger stimulation.
+
+### Direction reversal
+
+Frequent direction reversal does not meaningfully increase stimulation.
+
+If reversal is too frequent, the result becomes repeated micro-stops and stimulation can almost disappear. This is especially poor for finish-oriented movement.
+
+Therefore:
+
+- Minimum direction hold: 1.0 second.
+- Typical tease/normal direction hold: 3–6 seconds.
+- Typical finish direction hold: 2–5 seconds.
+- Prefer reversal at speech or silence boundaries after the target hold has elapsed.
+- Do not use direction reversal as the main expression of excitement. Use speed, rotation duration, and duty cycle.
+
+### Rests and sensitivity
+
+Teasing can be effective at low speed without stopping.
+
+During finish, continuous movement for too long can numb nipple sensation and reduce sensitivity. Moderate rests are therefore necessary even in finish blocks.
+
+Use one consistent stimulation-load model across block types:
+
+- Low speed accumulates load slowly and can continue longer.
+- High speed accumulates load quickly and triggers rests sooner.
+- Natural silence and rests recover load.
+
+### Playback coefficient
+
+Dankelheit can apply a speed coefficient during playback.
+
+Typical user settings:
+
+- High-stimulation attachment: 30–60%.
+- Low-stimulation attachment: 60–80%.
+
+Do not include the attachment coefficient in the generator. Generate CSV files by one consistent rule and adjust the coefficient during playback.
+
+To keep playback usable after coefficient adjustment, generated speed is limited to 20–90. The normal gradient is 30–80.
+
+## 8. Blocks
+
+Block types:
+
+| Type | Japanese | Purpose | Speed guide |
+|---|---|---|---:|
+| `stop` | 停止 | Intro, explanation, outro, unsuitable ranges | 0 |
+| `tease` | 焦らし | Slow movement | 30–45 |
+| `normal` | 通常 | Standard movement | 40–60 |
+| `finish` | フィニッシュ | Strong movement, later sections | 60–80 |
+
+Speeds 20–29 are reserved for intro or weak teasing. Speeds 81–90 are reserved for clear peaks.
+
+### Default blocks
+
+On first load, always create:
+
+- first 30%: `stop`
+- middle 30%: `normal`
+- remaining 40%: `finish`
+
+This is a starting point for manual editing, not a claim that the boundaries are correct.
+
+Do not auto-segment using silence alone. Audio works rarely contain long silence, and explanation sections should stop while play sections should move. Silence-only segmentation would create many tiny blocks and make manual correction difficult.
+
+### Editing requirements
+
+The GUI must support:
+
+- dragging block boundaries
+- splitting a block
+- merging adjacent blocks or deleting a block
+- changing block type
+- selecting a waveform range and converting it to a stop block
+- viewing block start/end times as text
+- optional snapping to nearby silence or speech boundaries
+
+Converting a range to a stop block must be especially easy because stopping explanation sections is expected to be the main manual correction.
+
+### Project data
+
+Project JSON must preserve at least:
+
+```json
+{
+  "version": 1,
+  "audio": {
+    "fileName": "example.wav",
+    "durationSec": 2367.0
+  },
+  "blocks": [
+    {
+      "id": "block-1",
+      "type": "stop",
+      "startSec": 0,
+      "endSec": 710.1,
+      "source": "default",
+      "confidence": null,
+      "note": ""
+    }
+  ],
+  "settings": {}
+}
+```
+
+Block `source` must distinguish values such as `default`, `manual`, and future `context-assist`.
+
+## 9. Audio analysis
+
+### Frame size
+
+Use 100 ms analysis frames to align with CSV time.
+
+For each frame, calculate at least:
+
+- left RMS
+- right RMS
+- main-channel RMS
+- peak
+- dB value
+- voice activity
+- relative loudness
+- speech continuity
+
+Optional features include zero-crossing rate, spectral centroid, and onset strength. Do not overcomplicate the MVP.
+
+### Main channel
+
+Estimate voice-like duration and energy for each channel. Select the stronger channel as the main channel and keep it fixed for the track.
+
+Provide a setting: `auto`, `left`, or `right`.
+
+### Voice activity
+
+Do not rely only on a fixed absolute volume threshold. Estimate the noise floor and loudness distribution within the track.
+
+Use hysteresis and hangover so short gaps do not cause rapid on/off switching.
+
+When uncertain, classify the frame as voice-active.
+
+### Excitement score
+
+Produce an excitement score around 0–1 and smooth it over several seconds to tens of seconds. Do not make speed jump with instantaneous loudness.
+
+Possible inputs:
+
+- relative loudness within the track
+- speech continuity
+- shortness of pauses
+- onset or speech-density proxy
+- simultaneous speech in both channels
+- later position in the track
+
+Track position is only a supporting signal. It must not override block type. For example, an explanation section near the end must not automatically become intense.
+
+## 10. Motion generation
+
+Separate generation into layers:
+
+1. Block layer: stop, tease, normal, finish.
+2. Intensity layer: block base speed plus excitement score.
+3. Rest layer: natural silence and stimulation load.
+4. Micro-motion layer: speed ramps and direction reversals.
+5. CSV layer: state-change rows and validation.
+
+### Target speed
+
+Initial block ranges:
+
+- tease: 30–45
+- normal: 40–60
+- finish: 60–80
+
+Modulate within the block range using the excitement score.
+
+Clamp final speed to 20–90. Keep normal output within 30–80.
+
+Conditions for using 20–29 or 81–90 must be explicit in code or settings, and those ranges must not be used frequently.
+
+### Speed ramp
+
+Sample 1 often changes speed gradually in 0.4-second steps.
+
+Initial values:
+
+- ramp interval: 0.4 seconds
+- ramp amplitude: target speed ±5
+- step size: about 2
+
+Immediate speed changes are allowed at block boundaries and rest start/end when necessary.
+
+### Direction scheduling
+
+Initial values:
+
+- minimum hold: 1.0 second
+- normal target hold: 3–6 seconds
+- finish target hold: 2–5 seconds
+- lower speed should generally hold direction longer
+
+Prefer speech or silence boundaries after the target hold. If no boundary appears, reverse at the scheduled time.
+
+### Rest scheduling
+
+Rests come from two sources:
+
+1. Natural silence.
+2. Stimulation-load limit.
+
+Conceptual model:
+
+```text
+load += f(speed) * dt
+load -= recoveryRate * dt   // during rest or low speed
+if load >= loadThreshold:
+    insert rest
+```
+
+Initial continuous-run guides:
+
+- speed around 30: 60–90 seconds
+- speed around 50: 30–45 seconds
+- speed around 80: 10–20 seconds
+- forced rest: 1–3 seconds
+- short gaps: bridge at low speed
+- silence of about 1 second or more: stop candidate
+
+These are starting values for feedback tuning, not confirmed constants.
+
+Prefer rests at speech boundaries. If load exceeds the limit substantially, stop without waiting for a boundary.
+
+### Stop blocks
+
+Speed must be 0 throughout a stop block. Avoid tiny accidental movement at stop-block boundaries.
+
+## 11. Settings
+
+Threshold input must be included from the MVP. Because these values are not changed frequently, text/number inputs are preferred over sliders.
+
+Minimum settings:
+
+| Setting | Initial guide | Notes |
+|---|---:|---|
+| Main channel | `auto` | `auto`, `left`, or `right` |
+| Silence threshold | automatic | dB or relative value, manually overridable |
+| Silence stop duration | 1.0 s | Silence at or above this is a stop candidate |
+| Gap bridging / hangover | 1.0 s | Prevents rapid on/off switching |
+| Minimum direction hold | 1.0 s | Hard lower bound |
+| Target direction hold | 4.0 s | Typical guide |
+| Ramp interval | 0.4 s | Speed update interval |
+| Ramp amplitude | 5 | Around target speed |
+| Stimulation load threshold | implementation-defined | Controls rest frequency |
+| Forced rest duration | 2.0 s | Rest after load limit |
+| Absolute speed minimum | 20 | Generated lower bound |
+| Absolute speed maximum | 90 | Generated upper bound |
+| Normal speed minimum | 30 | Normal gradient lower bound |
+| Normal speed maximum | 80 | Normal gradient upper bound |
+| Output suffix | `_UFO` | CSV file name suffix |
+
+Show units and short explanations. Validate invalid values and either block generation with a clear error or clamp to a safe range.
+
+Save settings in project JSON.
+
+## 12. GUI
+
+Minimum UI elements:
+
+- audio file loading area
+- waveform
+- block lane aligned with the waveform
+- generated speed curve if feasible
+- block type controls
+- settings panel
+- statistics panel
+- CSV export button
+- project save/load controls
+
+Block colors:
+
+- stop: gray
+- tease: blue family
+- normal: green family
+- finish: red family
+
+Do not rely on color alone. Show labels.
+
+Statistics before export:
+
+- audio duration
+- duration and ratio of each block type
+- active ratio
+- rest ratio
+- mean, median, and maximum speed
+- direction flip count
+- median and minimum direction hold
+- longest continuous active run
+- rest count
+- CSV row count
+
+Audio playback with synchronized playhead, block, and generated speed is useful but lower priority than CSV generation and block editing.
+
+## 13. Architecture
+
+Keep responsibilities separate. Suggested structure:
+
+```text
+src/
+  audio/
+    decode.ts
+    analyze.ts
+    voiceActivity.ts
+    excitement.ts
+  blocks/
+    types.ts
+    defaultBlocks.ts
+    editBlocks.ts
+  motion/
+    intensity.ts
+    restScheduler.ts
+    directionScheduler.ts
+    ramp.ts
+    renderMotion.ts
+  csv/
+    serializeCsv.ts
+    validateCsv.ts
+    stats.ts
+  project/
+    types.ts
+    serializeProject.ts
+  ui/
+    App.tsx
+    Waveform.tsx
+    BlockLane.tsx
+    SettingsPanel.tsx
+    StatsPanel.tsx
+```
+
+The exact file layout may change, but audio analysis, block management, motion generation, and CSV output must remain separate.
+
+Future context assist should use an interface like:
+
+```ts
+type BlockSuggestion = {
+  startSec: number;
+  endSec: number;
+  type: "stop" | "tease" | "normal" | "finish";
+  confidence: number;
+  reason: string;
+  source: "context-assist";
+};
+```
+
+Context assist proposes blocks. It does not silently finalize uncertain decisions.
+
+## 14. Validation
+
+Before CSV export, verify:
+
+- time is strictly increasing
+- time values are integers in 100 ms units
+- direction is 0 or 1
+- speed is 0 or an integer from 20 to 90
+- final row has speed 0
+- no timestamp exceeds audio duration
+- direction hold does not fall below 1.0 second except for explicitly documented boundary cases
+- duplicate state rows are not emitted unnecessarily
+
+If validation fails, do not export. Show the reason.
+
+## 15. Tests
+
+At minimum, test:
+
+- CSV serialization: BOM, CRLF, no header, final stop row
+- CSV validation: reversed time, invalid direction, out-of-range speed
+- default blocks: 30% / 30% / 40%
+- block editing invariants
+- minimum direction hold
+- speed clamping
+- rest scheduling: higher speed rests sooner
+- main-channel selection
+
+Do not commit real audio works. Use synthetic audio or generated fixtures.
+
+## 16. Open questions
+
+- Exact Dankelheit CSV file-association rule
+- Priority of non-WAV audio formats
+- Exact stimulation-load formula and initial values
+- Exact silence threshold defaults
+- Fine-tuning of block speed ranges
+- Asset-level presets
+- Multi-track batch processing
+- Timing of context assist
+
+Do not block the MVP on these questions. Use safe defaults and make values configurable.
+
+## 17. Acceptance criteria
+
+The MVP is acceptable when:
+
+1. It runs locally.
+2. It loads a local audio file.
+3. Default blocks are shown as 30% / 30% / 40%.
+4. Block boundaries can be dragged.
+5. A selected range can be converted to a stop block.
+6. Thresholds can be edited through text/number inputs.
+7. CSV can be exported.
+8. CSV format matches this specification.
+9. Statistics are displayed.
+10. Project JSON can be saved and restored.
+11. Audio is not sent externally.
+
+## 18. Glossary
+
+| Japanese | English used here | Meaning |
+|---|---|---|
+| 焦らし | tease | Slow, restrained movement intended to build anticipation |
+| 通常 | normal | Standard movement |
+| フィニッシュ | finish | Strong movement for climax/finish sections |
+| 停止 | stop | No movement |
+| 変に止まるくらいなら動いている方がいい | Prefer moving over stopping awkwardly | Core generation philosophy |

@@ -1,0 +1,152 @@
+# PDCA, Evaluation, and Change History
+
+This document records feedback, evaluation scores, experiments, and changes so rotating AI agents can improve the generator without relying on chat history.
+
+## 1. Purpose
+
+The key question is how good the first automatic generation is and how feedback raises its score.
+
+Do not record feedback only as “good” or “bad.” Record scores by category, concrete problem ranges, statistics, manual correction effort, and the next change to try.
+
+Classify each change as one of:
+
+- Specification change
+- Default-value change
+- Algorithm change
+- UI change
+- Bug fix
+
+## 2. Evaluation rubric
+
+Total: 100 points.
+
+| Category | Points | What to check |
+|---|---:|---|
+| Moves where it should | 25 | Does it avoid awkward stops during play sections? |
+| Stops where it should | 20 | Does it stop during explanation, silence, and unsuitable ranges? |
+| Intensity gradient | 20 | Does intensity rise naturally with track position and excitement? |
+| Direction reversal and rotation duration | 15 | Is reversal too frequent? Is one-direction rotation long enough? |
+| Audio synchronization feel | 10 | Does movement align with speech and pause boundaries? |
+| Low manual-correction burden | 10 | Can the user fix the result with only a few block edits? |
+
+Rough score guides:
+
+- Unrelated template CSV: 30–40
+- Waveform version that moves while speech is present: about 60, passing level
+- Default blocks plus speed gradient: 65–75
+- After manual stop-block correction: 80–90
+- Future context assist: should raise the initial score before manual correction
+
+These are planning estimates, not measured results.
+
+## 3. Feedback record template
+
+```markdown
+### YYYY-MM-DD Track name or anonymous ID
+
+- Audio duration:
+- Track type: story / finish / other
+- Settings used:
+  - Default blocks:
+  - Speed ranges:
+  - Minimum direction hold:
+  - Stimulation load threshold:
+  - Forced rest duration:
+  - Silence detection:
+- Manual corrections:
+  - Number of edited ranges:
+  - Main corrections:
+- Statistics:
+  - Active ratio:
+  - Mean / median / maximum speed:
+  - Direction flip count:
+  - Median / minimum direction hold:
+  - Longest continuous active run:
+  - Rest count:
+- Scores:
+  - Moves where it should: /25
+  - Stops where it should: /20
+  - Intensity gradient: /20
+  - Direction reversal and rotation duration: /15
+  - Audio synchronization feel: /10
+  - Low manual-correction burden: /10
+  - Total: /100
+- What worked:
+- What felt wrong:
+- Specific problem ranges:
+- Next change to try:
+- Change category: specification / defaults / algorithm / UI / bug
+```
+
+Do not share real audio-work names or private content externally unless necessary. Treat feedback records as local project data.
+
+## 4. PDCA process
+
+### Plan
+
+- State the problem and reason for change.
+- Identify which evaluation category should improve.
+- Classify the change.
+- Check affected modules and documents.
+
+### Do
+
+- Implement the smallest change that tests the hypothesis.
+- Record settings and version before/after.
+- Run relevant tests.
+
+### Check
+
+- Regenerate CSV for the same track or a similar track type.
+- Compare statistics.
+- Score with the rubric.
+- Check whether manual correction effort decreased.
+
+### Act
+
+- If improved, update defaults or specification.
+- If worse, revert or narrow the condition.
+- Record the result in this file and, when a decision changes, in `docs/DECISIONS.md`.
+
+## 5. Change request template for another agent
+
+```markdown
+## Change request
+
+### Background
+
+### Current problem
+
+### Feedback record
+
+### Requested change
+
+### Must not change
+
+- Do not send audio externally.
+- Do not change the CSV format.
+- Do not output speed outside 20–90.
+- Keep minimum direction hold at 1.0 second.
+- Do not add the attachment coefficient to the generator.
+
+### Acceptance criteria
+
+### Tests to run
+```
+
+## 6. Experiment log
+
+| Date | Target | Change | Result | Decision |
+|---|---|---|---|---|
+| 2026-12-23 | Specification | Chose local web app, default blocks 30/30/40, normal speed 30–80, absolute limits 20–90 | MVP specification created | Implement with external AI agents |
+| 2026-12-23 | Documentation | Added `AGENTS.md`, English canonical documents, and state handoff process | Repository prepared for rotating agents | Use English documents as AI-facing source of truth |
+
+## 7. Change history
+
+### 2026-12-23 Documentation version 0.1
+
+- Created English specification, decisions, and PDCA documents.
+- Removed parallel Japanese specification documents from the repository to avoid double maintenance.
+- Added `AGENTS.md` for rotating AI agents.
+- Added `docs/STATE.md` as the handoff record.
+- Decided that implementation is handled by external AI agents and specification/PDCA management is handled by Sumire.
