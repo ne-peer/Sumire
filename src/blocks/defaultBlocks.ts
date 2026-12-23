@@ -7,7 +7,7 @@ export function roundSec(value: number): number {
 }
 
 /**
- * Generates the default 30% stop / 30% normal / 40% finish block layout.
+ * Generates the default 30% tease / 30% normal / 40% finish block layout.
  * Returns an empty array when duration is non-positive or non-finite.
  */
 export function createDefaultBlocks(durationSec: number): Block[] {
@@ -20,18 +20,18 @@ export function createDefaultBlocks(durationSec: number): Block[] {
     return [];
   }
 
-  const stopEnd = roundSec(duration * DEFAULT_BLOCK_RATIOS.stop);
+  const teaseEnd = roundSec(duration * DEFAULT_BLOCK_RATIOS.tease);
   const normalEnd = roundSec(
-    duration * (DEFAULT_BLOCK_RATIOS.stop + DEFAULT_BLOCK_RATIOS.normal),
+    duration * (DEFAULT_BLOCK_RATIOS.tease + DEFAULT_BLOCK_RATIOS.normal),
   );
 
-  if (stopEnd > 0 && normalEnd > stopEnd && duration > normalEnd) {
+  if (teaseEnd > 0 && normalEnd > teaseEnd && duration > normalEnd) {
     return [
       {
         id: "block-1",
-        type: "stop",
+        type: "tease",
         startSec: 0,
-        endSec: stopEnd,
+        endSec: teaseEnd,
         source: "default",
         confidence: null,
         note: "",
@@ -39,7 +39,7 @@ export function createDefaultBlocks(durationSec: number): Block[] {
       {
         id: "block-2",
         type: "normal",
-        startSec: stopEnd,
+        startSec: teaseEnd,
         endSec: normalEnd,
         source: "default",
         confidence: null,
@@ -61,7 +61,7 @@ export function createDefaultBlocks(durationSec: number): Block[] {
   return [
     {
       id: "block-1",
-      type: "stop",
+      type: "tease",
       startSec: 0,
       endSec: duration,
       source: "default",

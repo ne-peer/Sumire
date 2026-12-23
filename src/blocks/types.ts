@@ -46,7 +46,7 @@ export const BLOCK_TYPES: readonly BlockType[] = [
 ] as const;
 
 export const DEFAULT_BLOCK_RATIOS = {
-  stop: 0.3,
+  tease: 0.3,
   normal: 0.3,
   finish: 0.4,
 } as const;

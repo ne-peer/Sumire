@@ -22,7 +22,8 @@ interface BlockLaneProps {
   onMergeWithNext: (firstIndex: number) => void;
   onDeleteBlock: (blockId: string) => void;
   onUndo: () => void;
-  onResetDefault: () => void;
+  onSplitAtPlayhead: () => void;
+  onStopAtPlayhead: () => void;
 }
 
 export function BlockLane({
@@ -39,7 +40,8 @@ export function BlockLane({
   onMergeWithNext,
   onDeleteBlock,
   onUndo,
-  onResetDefault,
+  onSplitAtPlayhead,
+  onStopAtPlayhead,
 }: BlockLaneProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const draggingBoundaryRef = useRef<number | null>(null);
@@ -155,20 +157,11 @@ export function BlockLane({
 
       <div className="block-toolbar">
         <div className="block-toolbar__group">
-          <button
-            type="button"
-            className="secondary-button"
-            disabled={!canUndo}
-            onClick={onUndo}
-          >
-            元に戻す (Undo)
+          <button type="button" className="secondary-button" onClick={onSplitAtPlayhead}>
+            再生位置で分割
           </button>
-          <button
-            type="button"
-            className="secondary-button"
-            onClick={onResetDefault}
-          >
-            デフォルトに戻す (30/30/40)
+          <button type="button" className="secondary-button" onClick={onStopAtPlayhead}>
+            再生位置を停止
           </button>
         </div>
 
@@ -185,19 +178,26 @@ export function BlockLane({
               {formatTime(selectedBlock.endSec)}
             </span>
 
-            <select
-              aria-label="ブロック種別"
-              value={selectedBlock.type}
-              onChange={(e) =>
-                onChangeBlockType(selectedBlock.id, e.target.value as BlockType)
-              }
-            >
-              {BLOCK_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {BLOCK_LABELS[t]}
-                </option>
-              ))}
-            </select>
+            <span className="block-type-control">
+              <span
+                className="block-type-swatch"
+                style={{ backgroundColor: BLOCK_COLORS[selectedBlock.type] }}
+                aria-hidden="true"
+              />
+              <select
+                aria-label="ブロック種別"
+                value={selectedBlock.type}
+                onChange={(e) =>
+                  onChangeBlockType(selectedBlock.id, e.target.value as BlockType)
+                }
+              >
+                {BLOCK_TYPES.map((t) => (
+                  <option key={t} value={t}>
+                    {BLOCK_LABELS[t]}
+                  </option>
+                ))}
+              </select>
+            </span>
 
             <button
               type="button"
@@ -250,6 +250,14 @@ export function BlockLane({
             ブロックをクリックして種別変更・分割・結合・削除ができます。
           </span>
         )}
+        <button
+          type="button"
+          className="secondary-button block-toolbar__undo"
+          disabled={!canUndo}
+          onClick={onUndo}
+        >
+          元に戻す (Undo)
+        </button>
       </div>
 
       <div className="block-table-wrapper">

@@ -60,7 +60,7 @@ Goal: implement and test the non-UI core.
 Implement:
 
 - Shared types for blocks, settings, motion events, and project data.
-- Default block generation: 30% stop, 30% normal, 40% finish.
+- Default block generation: 30% tease, 30% normal, 40% finish.
 - Block editing operations: split, resize boundary, change type, merge/delete, range-to-stop conversion.
 - CSV serialization: UTF-8 BOM, CRLF, no header, final stop row.
 - CSV validation.
@@ -309,6 +309,55 @@ Checkpoint:
 
 Suggested commit: `feat: refine editor layout and branding`
 
+## Stage 12: Reference CSV, privacy note, and footer
+
+Goal: inspect an existing CSV created outside Sumire, optionally convert it into editable blocks, and add trust/branding information.
+
+Implement:
+
+### Reference CSV (read-only first)
+
+- Extend unified file intake to classify `.csv` as a reference CSV in addition to audio and project JSON.
+- Support loading reference CSV alone as pending reference, with matching audio already loaded, and together with audio in one drop. If project JSON, audio, and CSV are dropped together, handle them without ambiguity or show a clear message.
+- Parse UFOSA-compatible headerless `time,direction,speed` rows with 100 ms timestamps. Reuse existing CSV parsing/validation where practical, but do not reject an otherwise readable reference solely for Sumire generation preferences such as short direction holds or duplicate final stop rows; report those as warnings when useful. Reject malformed rows, non-increasing timestamps, invalid direction, and speeds outside 0–100 with clear Japanese errors.
+- Keep the reference CSV read-only and separate from generated motion. Loading it must not overwrite blocks, settings, project data, or the source file.
+- Display the reference speed curve over the waveform in a visually distinct but muted style. Provide a simulation source toggle: generated result / reference CSV. The signed meter, current speed, direction, and stopped state must follow the selected source and audio playback time.
+- Show reference filename, row count, covered time range, active ratio, duration-weighted mean/median/max speed, direction flips, and rest count where practical.
+- Warn when reference coverage differs materially from audio duration. Before the first row and after the last row, simulation speed is 0 unless the CSV explicitly says otherwise.
+- Allow clearing/replacing the reference CSV.
+
+### Convert reference CSV to editable blocks
+
+- Add a clearly labeled `Sumireで編集する` button for the loaded reference CSV.
+- Conversion is an explicit one-step action. Before replacing current blocks, show confirmation explaining that current blocks will be replaced, Undo can restore them, and the reference CSV remains available for comparison.
+- Convert approximately, not as exact motion reconstruction:
+  - Long stopped intervals become stop blocks. Short rests used as stimulation pauses must not create block boundaries.
+  - Classify active regions as tease/normal/finish from duration-weighted speed level and trend, with smoothing/hysteresis so brief ramps do not fragment blocks.
+  - Merge adjacent blocks of the same type and absorb very short blocks into neighbors.
+  - Cover the full audio duration with valid contiguous blocks, including stop blocks before the first active row or after the final active row when appropriate.
+  - Initial guide thresholds may be: stop intervals of roughly 4–5 seconds or longer; active median speed up to about 45 = tease, about 46–60 = normal, above about 60 = finish. Tune only with tests/fixtures and document the chosen values.
+- After conversion, switch simulation source back to generated result, keep the reference curve available, and push the previous blocks onto Undo history.
+- Add unit tests for CSV intake/parsing tolerance, reference state lookup, long-stop conversion, short-rest non-fragmentation, speed classification, full-duration coverage, and same-type merging.
+
+### Privacy note and footer
+
+- Under the header description `ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール`, add this exact Japanese privacy note in smaller, lower-contrast text:
+  `音声ファイルの読み込み、解析、編集、CSV生成はすべてブラウザ内で行われ、音声やプロジェクトデータが外部へ送信されることはありません。`
+- Add a horizontal footer inspired by WhiteRoom:
+  `Sumire v<version>    Developed by ne_peer    © 2026 ne_peer    github.com/ne-peer/Sumire`
+- The repository text links to `https://github.com/ne-peer/Sumire`.
+- Read the version from `package.json` through the existing app-info mechanism or an equivalent single source of truth; do not hard-code a second version string in the footer.
+- Footer remains readable in light/dark themes and wraps gracefully on narrow widths.
+
+Checkpoint:
+
+- Existing CSV can be inspected read-only against waveform/playback without changing editable blocks.
+- `Sumireで編集する` converts it to valid editable blocks after confirmation; Undo restores prior blocks; reference remains comparable.
+- Privacy note and footer are visible; footer version matches `package.json`.
+- Tests and production build pass; README and `docs/STATE.md` updated.
+
+Suggested commit: `feat: add reference CSV inspection and conversion`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -341,5 +390,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 9 seeded variation: Gemini Hydrogen, Medium or High thinking.
 - Stage 10 acceptance/documentation: Gemini Helium, Medium thinking.
 - Stage 11 GUI refinement/branding: routine GUI model; escalate only for layout or dropdown issues.
+- Stage 12 reference CSV/conversion: stronger GUI/logic model; escalate for conversion segmentation issues.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

@@ -11,11 +11,11 @@ import {
 } from "./editBlocks";
 
 describe("createDefaultBlocks", () => {
-  it("creates 30% stop, 30% normal, 40% finish blocks", () => {
+  it("creates 30% tease, 30% normal, 40% finish blocks", () => {
     const blocks = createDefaultBlocks(100);
     expect(blocks).toHaveLength(3);
     expect(blocks.map((b) => [b.type, b.startSec, b.endSec])).toEqual([
-      ["stop", 0, 30],
+      ["tease", 0, 30],
       ["normal", 30, 60],
       ["finish", 60, 100],
     ]);
@@ -141,7 +141,7 @@ describe("block editing operations", () => {
     const updated = convertRangeToStop(initial, 40, 50);
 
     expect(updated.map((b) => [b.type, b.startSec, b.endSec])).toEqual([
-      ["stop", 0, 30],
+      ["tease", 0, 30],
       ["normal", 30, 40],
       ["stop", 40, 50],
       ["normal", 50, 60],
@@ -155,7 +155,8 @@ describe("block editing operations", () => {
     const updated = convertRangeToStop(initial, 20, 75);
 
     expect(updated.map((b) => [b.type, b.startSec, b.endSec])).toEqual([
-      ["stop", 0, 75],
+      ["tease", 0, 20],
+      ["stop", 20, 75],
       ["finish", 75, 100],
     ]);
     expect(validateBlocks(updated, 100)).toEqual([]);

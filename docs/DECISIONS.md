@@ -42,7 +42,7 @@ Decision:
 - Support block types: stop, tease, normal, finish.
 - Allow GUI dragging of block boundaries.
 - Allow splitting and changing blocks manually.
-- Use default blocks of 30% stop, 30% normal, 40% finish.
+- Use default blocks of 30% tease, 30% normal, 40% finish.
 
 Silence-only auto-segmentation was rejected. Audio works rarely have long silence, and explanation sections should stop while play sections move. Silence-only segmentation would create tiny blocks and make manual correction difficult.
 
@@ -165,6 +165,17 @@ Decision:
 - Block UI colors use only the muted warm scale: gray, pale peach, soft coral orange, and deeper rose-pink coral.
 - Waveform display colors remain unchanged.
 
+## Stage 11 GUI refinement and branding
+
+Decision:
+
+- Default blocks move to tease/normal/finish at 30/30/40.
+- Reset-to-default-blocks is removed; loading/reloading audio restores defaults.
+- Playback stays above the visualizer and editing actions stay below it.
+- Undo remains in the editing row and is placed at the far right.
+- Block labels use readable color/text without a text shadow.
+- The header uses the supplied logo with a prominent violet `Sumire` title and softer subtitle.
+
 ## Platform and implementation division
 
 Options considered: Electron, local web app, Muse Space.
@@ -245,6 +256,16 @@ Real-track generation and export succeeded. The owner requested:
 - The block list becomes drag-resizable while preserving its current default height.
 - The block-type control gets a visible theme-color swatch beside its label.
 - Branding becomes violet `Sumire` with a softer subtitle, a purple/white single-fan-blade rotation logo in the header, and the same mark as favicon.
+
+## 2026-12-23: Stage 12 reference CSV, privacy note, and footer
+
+- Existing CSVs are first shown read-only as a reference layer; they do not silently become editable blocks.
+- `Sumireで編集する` is the explicit one-step conversion action, with confirmation and Undo protection.
+- Conversion is approximate block reconstruction, not exact recovery of original fine speed/direction behavior.
+- The reference remains visible after conversion for comparison.
+- Local-only processing is stated directly under the header description because users care about audio privacy.
+- Footer follows WhiteRoom's author/version/repository pattern, arranged horizontally for Sumire's wider layout.
+- Logo/favicon are circular; `#dbc6f1` was too low-contrast against white, so the logo background is `#b789e8`.
 
 ## Open questions
 

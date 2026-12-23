@@ -138,7 +138,7 @@ Do not share real audio-work names or private content externally unless necessar
 
 | Date | Target | Change | Result | Decision |
 |---|---|---|---|---|
-| 2026-12-23 | Specification | Chose local web app, default blocks 30/30/40, normal speed 30–80, absolute limits 20–90 | MVP specification created | Implement with external AI agents |
+| 2026-12-23 | Specification | Chose local web app, default blocks tease/normal/finish at 30/30/40, normal speed 30–80, absolute limits 20–90 | MVP specification created | Implement with external AI agents |
 | 2026-12-23 | Documentation | Added `AGENTS.md`, English canonical documents, and state handoff process | Repository prepared for rotating agents | Use English documents as AI-facing source of truth |
 
 ### 2026-12-23 Real-track MVP feedback
@@ -153,6 +153,12 @@ Do not share real audio-work names or private content externally unless necessar
 - Decision: implement Stages 7–10 in `docs/IMPLEMENTATION_PLAN.md` before further parameter tuning.
 
 ## 7. Change history
+
+### 2026-12-23 Stage 11
+
+- Refined editor layout, default blocks, block dropdown identification, resizable block list, and branding.
+- Added logo and favicon references.
+- Change category: UI change / documentation.
 
 ### 2026-12-23 Stage 10
 

@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { APP_NAME } from "../appInfo";
 import { analyzeAudioFrames } from "../audio/analyze";
 import { decodeLocalAudio } from "../audio/decode";
 import type { RawAudioAnalysis } from "../audio/types";
@@ -562,10 +561,24 @@ export function App() {
   return (
     <div className="app-shell">
       <header className="app-header">
-        <h1 className="app-title">{APP_NAME}</h1>
-        <p className="app-subtitle">
-          ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール（MVP）
-        </p>
+        <div className="app-header__brand">
+          <img
+            src="/sumire-logo.png"
+            className="app-header__logo"
+            alt=""
+            width="48"
+            height="48"
+          />
+          <div className="app-header__title">
+            <h1 className="app-title">
+              <span className="app-title__sumire">Sumire</span>
+              <span className="app-title__subtitle"> ─ UFOTW CSV Local Generator</span>
+            </h1>
+            <p className="app-subtitle">
+              ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール
+            </p>
+          </div>
+        </div>
       </header>
 
       <main className="app-main">
@@ -746,12 +759,6 @@ export function App() {
                     />
                     選択範囲ループ
                   </label>
-                  <button type="button" className="secondary-button" onClick={handleSplitAtPlayhead}>
-                    再生位置で分割
-                  </button>
-                  <button type="button" className="secondary-button" onClick={handleStopAtPlayhead}>
-                    再生位置を停止
-                  </button>
                 </div>
                 <input
                   className="playback-seek"
@@ -827,9 +834,8 @@ export function App() {
                   applyBlockEdit(deleteBlock(blocks, blockId))
                 }
                 onUndo={handleUndo}
-                onResetDefault={() =>
-                  applyBlockEdit(createDefaultBlocks(analysis.durationSec))
-                }
+                onSplitAtPlayhead={handleSplitAtPlayhead}
+                onStopAtPlayhead={handleStopAtPlayhead}
               />
             </section>
 
@@ -865,7 +871,7 @@ export function App() {
               <h3 className="stats-subheading">MVP受け入れチェック</h3>
               <ul className="acceptance-list">
                 <li>ローカル読み込み: <strong>対応</strong></li>
-                <li>デフォルトブロック 30/30/40: <strong>{blocks.length === 3 && blocks[0].type === "stop" && blocks[1].type === "normal" && blocks[2].type === "finish" ? "現在は一致" : "編集済み"}</strong></li>
+                <li>初期ブロック 30/30/40 (焦らし/通常/フィニッシュ): <strong>{blocks.length === 3 && blocks[0].type === "tease" && blocks[1].type === "normal" && blocks[2].type === "finish" ? "現在は一致" : "編集済み"}</strong></li>
                 <li>ブロック境界・種別・範囲編集: <strong>対応</strong></li>
                 <li>数値設定入力: <strong>{validateGeneratorSettings(settings).length === 0 ? "有効" : "警告あり"}</strong></li>
                 <li>統計表示: <strong>対応</strong></li>

@@ -132,7 +132,7 @@ describe("calculateMotionStats", () => {
     const stats = calculateMotionStats(events, blocks, 100);
 
     expect(stats.audioDurationSec).toBe(100);
-    expect(stats.blockStats.stop).toEqual({ durationSec: 30, ratio: 0.3 });
+    expect(stats.blockStats.tease).toEqual({ durationSec: 30, ratio: 0.3 });
     expect(stats.blockStats.normal).toEqual({ durationSec: 30, ratio: 0.3 });
     expect(stats.blockStats.finish).toEqual({ durationSec: 40, ratio: 0.4 });
     expect(stats.activeTimeSec).toBeCloseTo(18, 5);

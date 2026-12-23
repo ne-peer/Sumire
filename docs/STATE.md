@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 10 complete; Stage 11 GUI refinement planned
+- Phase: Stage 11 complete; Stage 12 planned
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 11 GUI refinement and branding
+- Next task: Stage 12 reference CSV, privacy note, and footer
 
 ## Current decisions
 
@@ -16,7 +16,7 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - CSV is UFOSA-compatible, headerless `time,direction,speed`, time unit 100 ms.
 - Normal speed gradient is 30–80; absolute generated limits are 20–90.
 - Minimum direction hold is 1.0 second.
-- Current implemented default blocks are 30% stop, 30% normal, 40% finish; Stage 11 changes them to 30% tease, 30% normal, 40% finish.
+- Default blocks are 30% tease, 30% normal, 40% finish.
 - Attachment coefficient is adjusted during playback, not in the generator.
 - Context assist is a future feature.
 - Thresholds are editable through text/number inputs from the MVP.
@@ -26,6 +26,33 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-23 Stage 11: GUI refinement and branding
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - Removed reset-to-default block controls; reloading audio remains the intended restart action.
+  - Changed default blocks to 30% tease / 30% normal / 40% finish and updated tests/default documentation.
+  - Removed block-label text shadow.
+  - Moved split-at-playhead and stop-at-playhead actions into the editing-control row and placed Undo at the far right.
+  - Kept playback controls above the waveform/block visualizer and editing controls below it.
+  - Made the block table scroll area vertically resizable while preserving a 200 px default height.
+  - Added a block-type color swatch beside the selected type dropdown.
+  - Added the logo, violet `Sumire` title, softer subtitle, favicon links, and document title.
+- Files changed:
+  - Updated `src/appInfo.ts`, `src/appInfo.test.ts`, `src/blocks/types.ts`, `src/blocks/defaultBlocks.ts`, `src/blocks/blocks.test.ts`, `src/csv/csv.test.ts`, `src/ui/App.tsx`, `src/ui/BlockLane.tsx`, `src/index.css`, `index.html`, `README.md`, and relevant docs.
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 9 test files, 62 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Real-device motion feedback and Dankelheit attachment/direction verification remain future tuning work.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Implement Stage 12 from `docs/IMPLEMENTATION_PLAN.md`: reference CSV inspection/conversion, privacy note, and footer.
 
 ### 2026-12-23 Stage 10: Feedback acceptance and documentation
 
@@ -451,7 +478,7 @@ Known issues:
 
 ## Next recommended task
 
-Implement Stage 11 from `docs/IMPLEMENTATION_PLAN.md`. Logo assets are already present in `public/sumire-logo.png`, `public/favicon.ico`, and `public/favicon-32.png`. Do not implement context assist or attachment-coefficient controls unless explicitly requested.
+No implementation stage is specified after Stage 11. Real-track parameter tuning or a separately requested future feature is the appropriate next step.
 
 ## Handoff template
 

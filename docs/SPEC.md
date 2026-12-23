@@ -241,7 +241,7 @@ Speeds 20–29 are reserved for intro or weak teasing. Speeds 81–90 are reserv
 
 On first load, always create:
 
-- first 30%: `stop`
+- first 30%: `tease`
 - middle 30%: `normal`
 - remaining 40%: `finish`
 
@@ -673,3 +673,14 @@ After using the Stage 10 simulator, the owner confirmed playback and simulation 
 6. Default blocks are 30% tease, 30% normal, and 40% finish.
 7. The block-type dropdown/control shows the corresponding block theme color immediately left of its label. Because native option swatches are unreliable, a swatch beside the select is acceptable.
 8. Header title is `Sumire ─ UFOTW CSV Local Generator`: violet, slightly larger `Sumire`; softer dark subtitle at about the previous size; logo at the left of the title and as favicon.
+
+
+## 21. Reference CSV and trust display requirements (2026-12-23)
+
+1. Existing CSV files created outside Sumire can be loaded as a read-only reference layer over the waveform and simulator. Loading a reference must not overwrite editable blocks or settings.
+2. Simulation source can switch between generated result and reference CSV. Reference statistics and duration-mismatch warnings are shown.
+3. A `Sumireで編集する` button explicitly converts the reference into approximate editable blocks after confirmation. Previous blocks are recoverable through Undo, and the reference remains available for comparison.
+4. Conversion treats long stops as stop blocks, ignores short stimulation rests as boundaries, classifies active regions by smoothed speed level/trend, merges same-type neighbors, absorbs very short blocks, and covers the full audio duration.
+5. The header shows, in smaller lower-contrast text: `音声ファイルの読み込み、解析、編集、CSV生成はすべてブラウザ内で行われ、音声やプロジェクトデータが外部へ送信されることはありません。`
+6. A horizontal footer shows `Sumire v<version>`, `Developed by ne_peer`, `© 2026 ne_peer`, and a linked `github.com/ne-peer/Sumire`. Version comes from `package.json` as the single source of truth.
+7. Header logo and favicon are circular with transparent corners; logo background color is `#b789e8`.
