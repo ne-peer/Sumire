@@ -5,7 +5,7 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 12 complete (reference CSV, privacy note, and footer)
+- Phase: Stage 13 complete (block-type dropdown color)
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
 - Next task: No implementation stage currently specified
@@ -26,6 +26,32 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-23 Stage 13: Block-type dropdown color inside control
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - Replaced the native block-type `<select>` and external swatch with an accessible custom listbox.
+  - Closed control contains the block swatch, Japanese selected label, and chevron.
+  - Open menu shows every block type with an internal muted warm swatch.
+  - Added mouse click, outside click, Escape, Tab, Enter/Space, and ArrowUp/ArrowDown behavior.
+  - Preserved existing block change behavior and Undo history.
+  - Menu is positioned above/over the block table and is not constrained by table scrolling.
+- Files changed:
+  - Added `src/ui/blockTypeDropdown.ts`, `src/ui/blockTypeDropdown.test.ts`
+  - Updated `src/ui/BlockLane.tsx`, `src/index.css`, `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 11 test files, 73 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - No browser-level visual automation was run; menu behavior is covered by logic tests and build validation.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - No implementation stage is currently specified.
 
 ### 2026-12-23 Stage 12: Reference CSV, privacy note, and footer
 
@@ -57,7 +83,7 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Decisions needing human confirmation:
   - None.
 - Next recommended task:
-  - No implementation stage is currently specified; real-track parameter tuning or a separately requested feature is next.
+  - Implement Stage 13 from `docs/IMPLEMENTATION_PLAN.md`: custom block-type dropdown with color swatches inside the closed control and every option.
 
 ### 2026-12-23 Stage 11: GUI refinement and branding
 

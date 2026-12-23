@@ -450,9 +450,69 @@ body {
 }
 
 .block-type-control {
+  position: relative;
   display: inline-flex;
   align-items: center;
-  gap: 0.35rem;
+}
+
+.block-type-control__button {
+  min-width: 205px;
+  height: 36px;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 6px;
+  background: #ffffff;
+  color: #1e293b;
+  font-size: 0.86rem;
+  cursor: pointer;
+}
+
+.block-type-control__label {
+  flex: 1;
+  text-align: left;
+  white-space: nowrap;
+}
+
+.block-type-control__chevron {
+  font-size: 0.75rem;
+  color: #64748b;
+}
+
+.block-type-menu {
+  position: absolute;
+  left: 0;
+  top: calc(100% + 4px);
+  z-index: 30;
+  min-width: 205px;
+  padding: 0.25rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: #ffffff;
+  box-shadow: 0 8px 20px rgba(15, 23, 42, 0.18);
+}
+
+.block-type-option {
+  width: 100%;
+  min-height: 34px;
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  border: none;
+  border-radius: 5px;
+  background: transparent;
+  color: #1e293b;
+  padding: 0.35rem 0.45rem;
+  font-size: 0.86rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.block-type-option--active,
+.block-type-option:hover {
+  background: #f1f5f9;
 }
 
 .block-type-swatch {
@@ -468,7 +528,6 @@ body {
   color: #64748b;
 }
 
-.block-toolbar select,
 .inline-split input {
   padding: 0.35rem 0.45rem;
   border-radius: 6px;
@@ -854,9 +913,25 @@ body {
     background: #3a302b;
   }
 
+  .block-type-control__button,
+  .block-type-menu {
+    background: #252e3c;
+    border-color: #3a4659;
+    color: #e2e8f0;
+  }
+
+  .block-type-control__chevron,
+  .block-type-option {
+    color: #e2e8f0;
+  }
+
+  .block-type-option--active,
+  .block-type-option:hover {
+    background: #334155;
+  }
+
   .setting-field input,
   .setting-field select,
-  .block-toolbar select,
   .inline-split input {
     background: #14181f;
     color: #e6ebf2;

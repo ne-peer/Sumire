@@ -1,4 +1,4 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { BLOCK_TYPES, type Block, type BlockType } from "../blocks/types";
 import {
   BLOCK_COLORS,
@@ -7,6 +7,11 @@ import {
   BLOCK_TEXT_COLORS,
   formatTime,
 } from "./format";
+import {
+  blockTypeIndex,
+  isBlockTypeActivationKey,
+  moveBlockTypeIndex,
+} from "./blockTypeDropdown";
 
 interface BlockLaneProps {
   blocks: readonly Block[];
@@ -45,10 +50,35 @@ export function BlockLane({
 }: BlockLaneProps) {
   const trackRef = useRef<HTMLDivElement | null>(null);
   const draggingBoundaryRef = useRef<number | null>(null);
+  const blockTypeControlRef = useRef<HTMLDivElement | null>(null);
   const [splitTimeInput, setSplitTimeInput] = useState("");
+  const [blockTypeMenuOpen, setBlockTypeMenuOpen] = useState(false);
+  const [blockTypeActiveIndex, setBlockTypeActiveIndex] = useState(0);
 
   const selectedIndex = blocks.findIndex((b) => b.id === selectedBlockId);
   const selectedBlock = selectedIndex >= 0 ? blocks[selectedIndex] : null;
+
+  useEffect(() => {
+    if (selectedBlock) {
+      setBlockTypeActiveIndex(
+        blockTypeIndex(BLOCK_TYPES, selectedBlock.type),
+      );
+    }
+  }, [selectedBlock?.type]);
+
+  useEffect(() => {
+    if (!blockTypeMenuOpen) return;
+    const handlePointerDown = (event: PointerEvent) => {
+      if (
+        blockTypeControlRef.current &&
+        !blockTypeControlRef.current.contains(event.target as Node)
+      ) {
+        setBlockTypeMenuOpen(false);
+      }
+    };
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => document.removeEventListener("pointerdown", handlePointerDown);
+  }, [blockTypeMenuOpen]);
 
   const timeFromClientX = (clientX: number): number => {
     const el = trackRef.current;
@@ -178,26 +208,91 @@ export function BlockLane({
               {formatTime(selectedBlock.endSec)}
             </span>
 
-            <span className="block-type-control">
-              <span
-                className="block-type-swatch"
-                style={{ backgroundColor: BLOCK_COLORS[selectedBlock.type] }}
-                aria-hidden="true"
-              />
-              <select
+            <div className="block-type-control" ref={blockTypeControlRef}>
+              <button
+                type="button"
+                className="block-type-control__button"
+                role="combobox"
                 aria-label="ブロック種別"
-                value={selectedBlock.type}
-                onChange={(e) =>
-                  onChangeBlockType(selectedBlock.id, e.target.value as BlockType)
-                }
+                aria-haspopup="listbox"
+                aria-expanded={blockTypeMenuOpen}
+                aria-controls="block-type-listbox"
+                onClick={() => setBlockTypeMenuOpen((open) => !open)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    event.preventDefault();
+                    setBlockTypeMenuOpen(false);
+                    return;
+                  }
+                  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                    event.preventDefault();
+                    const arrowKey = event.key;
+                    setBlockTypeMenuOpen(true);
+                    setBlockTypeActiveIndex((current) =>
+                      moveBlockTypeIndex(
+                        current,
+                        arrowKey,
+                        BLOCK_TYPES.length,
+                      ),
+                    );
+                    return;
+                  }
+                  if (isBlockTypeActivationKey(event.key)) {
+                    event.preventDefault();
+                    if (blockTypeMenuOpen) {
+                      const type = BLOCK_TYPES[blockTypeActiveIndex];
+                      onChangeBlockType(selectedBlock.id, type);
+                      setBlockTypeMenuOpen(false);
+                    } else {
+                      setBlockTypeMenuOpen(true);
+                    }
+                  }
+                  if (event.key === "Tab") setBlockTypeMenuOpen(false);
+                }}
               >
-                {BLOCK_TYPES.map((t) => (
-                  <option key={t} value={t}>
-                    {BLOCK_LABELS[t]}
-                  </option>
-                ))}
-              </select>
-            </span>
+                <span
+                  className="block-type-swatch"
+                  style={{ backgroundColor: BLOCK_COLORS[selectedBlock.type] }}
+                  aria-hidden="true"
+                />
+                <span className="block-type-control__label">
+                  {BLOCK_LABELS[selectedBlock.type]}
+                </span>
+                <span className="block-type-control__chevron" aria-hidden="true">
+                  ▾
+                </span>
+              </button>
+              {blockTypeMenuOpen && (
+                <div
+                  id="block-type-listbox"
+                  className="block-type-menu"
+                  role="listbox"
+                  aria-label="ブロック種別"
+                >
+                  {BLOCK_TYPES.map((type, index) => (
+                    <button
+                      type="button"
+                      role="option"
+                      aria-selected={type === selectedBlock.type}
+                      className={`block-type-option${index === blockTypeActiveIndex ? " block-type-option--active" : ""}`}
+                      key={type}
+                      onMouseEnter={() => setBlockTypeActiveIndex(index)}
+                      onClick={() => {
+                        onChangeBlockType(selectedBlock.id, type);
+                        setBlockTypeMenuOpen(false);
+                      }}
+                    >
+                      <span
+                        className="block-type-swatch"
+                        style={{ backgroundColor: BLOCK_COLORS[type] }}
+                        aria-hidden="true"
+                      />
+                      <span>{BLOCK_LABELS[type]}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

@@ -358,6 +358,33 @@ Checkpoint:
 
 Suggested commit: `feat: add reference CSV inspection and conversion`
 
+## Stage 13: Block-type dropdown color inside control
+
+Goal: move block color from outside the native select into the dropdown control and its options.
+
+Implement:
+
+- Replace the block-type native `<select>` plus external swatch with an accessible custom dropdown/listbox, because native `<option>` content cannot reliably contain a color swatch across browsers.
+- Closed control shows, inside its border: block-color swatch at left, selected Japanese label, and dropdown indicator at right.
+- Open menu shows every option with its own block-color swatch immediately left of its label. Do not place swatches outside the control/menu.
+- Preserve muted warm palette: stop gray, tease pale peach, normal soft coral orange, finish deeper rose-pink coral.
+- Keyboard support: focusable control, Enter/Space opens, ArrowUp/ArrowDown moves, Enter/Space selects, Escape closes, Tab closes/moves focus naturally.
+- Mouse support: click opens/closes, click option selects, outside click closes.
+- Expose appropriate listbox/option semantics and selected state.
+- Menu must not be clipped by the resizable block-table scroll area; position it so all four options remain usable near the bottom of the table.
+- Keep existing block-type change behavior and Undo history unchanged.
+- Remove the external swatch.
+- Add focused component/logic tests where practical; run full tests/build and update README/STATE if behavior description changes.
+
+Checkpoint:
+
+- Closed dropdown and every open option show color inside the control/menu.
+- No external block-color swatch remains.
+- Keyboard and mouse selection work; menu is not clipped by block table.
+- Tests/build pass.
+
+Suggested commit: `fix: move block colors inside type dropdown`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
