@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 5 complete (editing GUI)
+- Phase: Stage 6 complete (export, project files, and MVP acceptance)
 - Platform: local web app
 - Repository documents: English only
-- Next task: Stage 6 in `docs/IMPLEMENTATION_PLAN.md` — export, project files, and MVP acceptance
+- Next task: MVP feedback/tuning; no implementation stage remains in the current plan
 
 ## Current decisions
 
@@ -24,9 +24,69 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 
 ## Last completed work
 
+### 2026-12-23 Stage 6 review fixes
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - CSV export now regenerates motion synchronously from the current analysis, blocks, and settings instead of using debounced motion state.
+  - Export validates blocks/settings, regenerated motion events, and serialized CSV text before invoking browser download.
+  - Added strict settings validation for `mainChannel`, `outputSuffix`, numeric fields, and silence threshold types.
+  - Persisted settings now require a complete valid settings object; invalid JSON or settings fall back to defaults safely.
+  - Imported project settings are rejected when invalid, including invalid `mainChannel` or non-string `outputSuffix`.
+  - Updated stale Stage 5/Stage 6 UI labels to MVP/completed wording.
+- Files changed:
+  - Added `src/csv/exportMotion.ts`, `src/csv/exportMotion.test.ts`
+  - Updated `src/project/types.ts`, `src/project/project.test.ts`, `src/ui/App.tsx`, `src/ui/SettingsPanel.tsx`, `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 7 test files, 53 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - No remaining Stage 6 review issues identified.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Real-track feedback/tuning or a separately requested future enhancement.
+
+### 2026-12-23 Stage 6: Export, project files, and MVP acceptance
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - Added CSV download using the existing serializer and final motion validation.
+  - Added configurable output suffix behavior and safe fallback `_UFO`.
+  - Added project JSON export/import with audio metadata, blocks, and settings.
+  - Added project import recovery: when audio is not loaded yet, the matching audio can be selected afterward to restore blocks/settings; if already loaded, duration must match within 0.1 seconds.
+  - Added settings persistence in browser `localStorage`; persistence failures do not prevent the current session.
+  - Added clear unsupported, undecodable, invalid-project, duration-mismatch, and invalid-motion errors.
+  - Added live MVP acceptance indicators and export feedback.
+  - Updated README usage and project structure.
+  - Fixed Stage 5 agent/tool name to `Copilot Fusion Standard`.
+  - Fixed numeric inputs to retain temporary empty/partial text and only update settings for finite numbers.
+  - Changed speed visualization to a min/max per-pixel-column envelope so short rests remain visible on long tracks.
+- Files changed:
+  - Added `src/project/serializeProject.ts`
+  - Updated `src/project/project.test.ts`, `src/ui/App.tsx`, `src/ui/SettingsPanel.tsx`, `src/ui/Waveform.tsx`, `src/index.css`, `src/audio/decode.ts`, `README.md`, `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 6 test files, 47 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Optional audio playback/playhead synchronization remains outside the MVP.
+  - Dankelheit exact file-association behavior remains unconfirmed.
+  - Project import validates and restores the project but does not embed or recover audio samples.
+  - Settings validation warnings block export only for unsafe settings; block generation itself continues to clamp/safe-range motion.
+- Decisions needing human confirmation:
+  - None for Stage 6.
+- Next recommended task:
+  - User feedback/tuning from real audio, optionally followed by a future stage for playback synchronization or project-quality improvements.
+
 ### 2026-12-23 Stage 5: Editing GUI
 
-- Agent/tool: Copilot CLI (VS Code Copilot SDK)
+- Agent/tool: Copilot Fusion Standard
 - Completed:
   - Preserved the existing partial Stage 5 implementation on branch `wip/stage5` and completed it rather than replacing or resetting it.
   - Confirmed the existing GUI provides local audio loading, default block display, aligned waveform/speed/block views, block selection and type change, split/merge/delete actions, drag boundaries, waveform range selection, stop-range conversion, undo/reset controls, settings inputs, generated-motion statistics, and CSV validation feedback.
@@ -268,9 +328,9 @@ Known issues:
 
 ## Next recommended task
 
-Implement only Stage 6 in `docs/IMPLEMENTATION_PLAN.md`: export, project files, and MVP acceptance.
+MVP Stage 6 is complete. Recommended next work is real-track feedback/tuning, without changing the 20–90 safety limits or minimum 1.0-second direction hold.
 
-Add CSV export with configurable suffix, project JSON export/import, settings persistence, unsupported or undecodable audio handling, final validation before export, README usage instructions, and acceptance checks against `docs/SPEC.md`. Do not alter the completed Stage 5 editing behavior unless a Stage 6 blocker requires a focused fix.
+Optional future work: synchronized audio playhead/playback, project-format improvements, or context assist only if explicitly requested.
 
 ## Handoff template
 

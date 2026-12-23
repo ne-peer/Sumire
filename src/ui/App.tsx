@@ -11,10 +11,19 @@ import {
   mergeAdjacentBlocks,
   resizeBlockBoundary,
   splitBlock,
+  validateBlocks,
 } from "../blocks/editBlocks";
 import type { Block, BlockType } from "../blocks/types";
 import { generateMotion } from "../motion/renderMotion";
-import { DEFAULT_SETTINGS, type GeneratorSettings } from "../project/types";
+import { prepareCsvExport } from "../csv/exportMotion";
+import {
+  DEFAULT_SETTINGS,
+  parsePersistedGeneratorSettings,
+  validateGeneratorSettings,
+  type GeneratorSettings,
+  type ProjectData,
+} from "../project/types";
+import { parseProjectJson, serializeProject } from "../project/serializeProject";
 import { BlockLane } from "./BlockLane";
 import { formatPercent, formatTime } from "./format";
 import { SettingsPanel } from "./SettingsPanel";
@@ -23,6 +32,53 @@ import { Waveform, type TimeRange } from "./Waveform";
 
 const MAX_UNDO_STEPS = 50;
 const MOTION_DEBOUNCE_MS = 100;
+const SETTINGS_STORAGE_KEY = "sumire.generator-settings.v1";
+
+function loadPersistedSettings(): GeneratorSettings {
+  try {
+    const raw = localStorage.getItem(SETTINGS_STORAGE_KEY);
+    if (!raw) return DEFAULT_SETTINGS;
+    return parsePersistedGeneratorSettings(raw) ?? DEFAULT_SETTINGS;
+  } catch {
+    return DEFAULT_SETTINGS;
+  }
+}
+
+function stripExtension(fileName: string): string {
+  const lastDot = fileName.lastIndexOf(".");
+  return lastDot > 0 ? fileName.slice(0, lastDot) : fileName;
+}
+
+function safeOutputSuffix(suffix: string): string {
+  const trimmed = suffix.trim();
+  if (!trimmed || /[<>:"/\\|?*\u0000-\u001F]/.test(trimmed)) {
+    return "_UFO";
+  }
+  return trimmed;
+}
+
+function downloadText(fileName: string, text: string, type: string) {
+  const blob = new Blob([text], { type });
+  const url = URL.createObjectURL(blob);
+  const anchor = document.createElement("a");
+  anchor.href = url;
+  anchor.download = fileName;
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+  URL.revokeObjectURL(url);
+}
+
+function isSupportedAudioFile(file: File): boolean {
+  const name = file.name.toLowerCase();
+  const mime = file.type.toLowerCase();
+  return (
+    mime.startsWith("audio/") ||
+    [".wav", ".mp3", ".flac", ".m4a", ".ogg", ".aac", ".opus"].some(
+      (ext) => name.endsWith(ext),
+    )
+  );
+}
 
 function blocksEqual(left: readonly Block[], right: readonly Block[]): boolean {
   if (left.length !== right.length) {
@@ -44,6 +100,7 @@ function blocksEqual(left: readonly Block[], right: readonly Block[]): boolean {
 
 export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const projectInputRef = useRef<HTMLInputElement | null>(null);
   const dragStartBlocksRef = useRef<Block[] | null>(null);
   const boundaryDragMovedRef = useRef(false);
 
@@ -52,7 +109,9 @@ export function App() {
   const [pastBlocks, setPastBlocks] = useState<Block[][]>([]);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [selection, setSelection] = useState<TimeRange | null>(null);
-  const [settings, setSettings] = useState<GeneratorSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<GeneratorSettings>(loadPersistedSettings);
+  const [pendingProject, setPendingProject] = useState<ProjectData | null>(null);
+  const [exportMessage, setExportMessage] = useState<string | null>(null);
 
   const [isDraggingFile, setIsDraggingFile] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
@@ -100,6 +159,14 @@ export function App() {
     });
   }, [analysis, motionInputs.blocks, motionInputs.settings]);
 
+  useEffect(() => {
+    try {
+      localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+    } catch {
+      // Persistence is optional; the current session remains usable.
+    }
+  }, [settings]);
+
   const pushUndo = (snapshot: Block[]) => {
     setPastBlocks((prev) => [...prev.slice(-(MAX_UNDO_STEPS - 1)), snapshot]);
   };
@@ -137,7 +204,14 @@ export function App() {
     if (!file) {
       return;
     }
+    if (!isSupportedAudioFile(file)) {
+      setErrorMessage(
+        "対応していないファイル形式です。WAV、MP3、FLAC、M4A、OGG、AAC、または Opus を選択してください。",
+      );
+      return;
+    }
     setErrorMessage(null);
+    setExportMessage(null);
     setIsLoading(true);
     setProgress(0);
 
@@ -145,19 +219,41 @@ export function App() {
       const decoded = await decodeLocalAudio(file, {
         onProgress: (p) => setProgress(p),
       });
-      const defaultBlocks = createDefaultBlocks(decoded.durationSec);
+      let nextSettings = settings;
+      let restoredBlocks: Block[] | null = null;
+
+      if (pendingProject) {
+        if (Math.abs(pendingProject.audio.durationSec - decoded.durationSec) > 0.1) {
+          throw new Error(
+            `プロジェクトの音声時間 (${pendingProject.audio.durationSec.toFixed(1)}s) と選択したファイル (${decoded.durationSec.toFixed(1)}s) が一致しません。`,
+          );
+        }
+        nextSettings = pendingProject.settings;
+        restoredBlocks = pendingProject.blocks;
+      }
+
+      const defaultBlocks = restoredBlocks ?? createDefaultBlocks(decoded.durationSec);
       setRawAudio(decoded);
       setBlocks(defaultBlocks);
-      setMotionInputs({ blocks: defaultBlocks, settings });
+      setSettings(nextSettings);
+      setMotionInputs({ blocks: defaultBlocks, settings: nextSettings });
       setPastBlocks([]);
       setSelectedBlockId(defaultBlocks[0]?.id ?? null);
       setSelection(null);
+      setPendingProject(null);
+      setExportMessage(
+        pendingProject ? "プロジェクトのブロックと設定を復元しました。" : null,
+      );
     } catch (err) {
       const message =
         err instanceof Error
           ? err.message
           : "音声ファイルの読み込みに失敗しました。";
-      setErrorMessage(message);
+      setErrorMessage(
+        err instanceof Error && err.message
+          ? `音声ファイルの読み込みに失敗しました: ${message}`
+          : "音声ファイルの読み込みに失敗しました。",
+      );
       setRawAudio(null);
       setBlocks([]);
       setPastBlocks([]);
@@ -209,12 +305,115 @@ export function App() {
   const hasValidSelection =
     selection !== null && selection.endSec - selection.startSec >= 0.1;
 
+  const handleExportCsv = () => {
+    setExportMessage(null);
+    if (!analysis) {
+      setExportMessage("CSVを書き出す前に音声ファイルを読み込んでください。");
+      return;
+    }
+    const prepared = prepareCsvExport({
+      analysis,
+      blocks,
+      settings,
+    });
+    if (!prepared.csvText) {
+      setExportMessage(prepared.errors.join("\n"));
+      return;
+    }
+
+    const baseName = safeOutputSuffix(stripExtension(analysis.fileName));
+    const suffix = safeOutputSuffix(settings.outputSuffix);
+    downloadText(
+      `${baseName}${suffix}.csv`,
+      prepared.csvText,
+      "text/csv;charset=utf-8",
+    );
+    setExportMessage(`CSVを出力しました: ${baseName}${suffix}.csv`);
+  };
+
+  const handleExportProject = () => {
+    setExportMessage(null);
+    if (!analysis) {
+      setExportMessage("プロジェクトを書き出す前に音声ファイルを読み込んでください。");
+      return;
+    }
+    const blockErrors = validateBlocks(blocks, analysis.durationSec);
+    const settingsErrors = validateGeneratorSettings(settings);
+    if (blockErrors.length > 0 || settingsErrors.length > 0) {
+      setExportMessage(
+        ["プロジェクトを出力できません。", ...blockErrors, ...settingsErrors].join("\n"),
+      );
+      return;
+    }
+    const project: ProjectData = {
+      version: 1,
+      audio: {
+        fileName: analysis.fileName,
+        durationSec: analysis.durationSec,
+      },
+      blocks,
+      settings,
+    };
+    const text = serializeProject(project);
+    const fileName = `${stripExtension(analysis.fileName)}.ufocsv.json`;
+    downloadText(fileName, text, "application/json;charset=utf-8");
+    setExportMessage(`プロジェクトを出力しました: ${fileName}`);
+  };
+
+  const handleImportProject = async (file: File | undefined) => {
+    if (!file) return;
+    setExportMessage(null);
+
+    if (!file.name.toLowerCase().endsWith(".json")) {
+      setExportMessage("プロジェクトファイルは .json または .ufocsv.json を選択してください。");
+      return;
+    }
+
+    try {
+      const parsed = parseProjectJson(await file.text());
+      if (!parsed.project) {
+        setExportMessage(
+          ["プロジェクトの読み込みに失敗しました。", ...parsed.errors].join("\n"),
+        );
+        return;
+      }
+
+      if (analysis) {
+        if (Math.abs(parsed.project.audio.durationSec - analysis.durationSec) > 0.1) {
+          setExportMessage(
+            `プロジェクトの音声時間 (${parsed.project.audio.durationSec.toFixed(1)}s) と現在の音声 (${analysis.durationSec.toFixed(1)}s) が一致しません。`,
+          );
+          return;
+        }
+        setBlocks(parsed.project.blocks);
+        setSettings(parsed.project.settings);
+        setMotionInputs({
+          blocks: parsed.project.blocks,
+          settings: parsed.project.settings,
+        });
+        setPastBlocks([]);
+        setSelectedBlockId(parsed.project.blocks[0]?.id ?? null);
+        setSelection(null);
+        setPendingProject(null);
+        setExportMessage("プロジェクトのブロックと設定を復元しました。");
+      } else {
+        setPendingProject(parsed.project);
+        setSettings(parsed.project.settings);
+        setExportMessage(
+          `プロジェクトを読み込みました。対応する音声ファイル「${parsed.project.audio.fileName}」を選択するとブロックと設定を復元します。`,
+        );
+      }
+    } catch {
+      setExportMessage("プロジェクトファイルの読み込みに失敗しました。");
+    }
+  };
+
   return (
     <div className="app-shell">
       <header className="app-header">
         <h1 className="app-title">{APP_NAME}</h1>
         <p className="app-subtitle">
-          ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール（Stage 5: 波形・ブロック編集）
+          ローカル音声ファイルから UFOTW 用 UFOSA 互換 CSV を生成するツール（MVP）
         </p>
       </header>
 
@@ -262,6 +461,25 @@ export function App() {
               }}
             />
 
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => projectInputRef.current?.click()}
+            >
+              プロジェクト読込
+            </button>
+            <input
+              ref={projectInputRef}
+              type="file"
+              accept=".json,.ufocsv.json,application/json"
+              className="visually-hidden"
+              onChange={(e) => {
+                const file = e.target.files?.[0];
+                void handleImportProject(file);
+                e.target.value = "";
+              }}
+            />
+
             {analysis && (
               <span className="loaded-file-meta">
                 {analysis.fileName}（{formatTime(analysis.durationSec)} /{" "}
@@ -281,6 +499,21 @@ export function App() {
             <p className="error-text" role="alert">
               読み込みエラー: {errorMessage}
             </p>
+          )}
+          {exportMessage && (
+            <pre
+              className={
+                exportMessage.includes("失敗") ||
+                exportMessage.includes("できません") ||
+                exportMessage.includes("一致") ||
+                exportMessage.includes("検証") ||
+                exportMessage.includes("不正")
+                  ? "export-message export-message--error"
+                  : "export-message"
+              }
+            >
+              {exportMessage}
+            </pre>
           )}
         </section>
 
@@ -353,11 +586,49 @@ export function App() {
             <StatsPanel stats={motion.stats} validation={motion.validation} />
 
             <SettingsPanel settings={settings} onChange={setSettings} />
+
+            <section className="panel-card" aria-label="出力・MVP受け入れ">
+              <div className="export-header">
+                <h2>出力</h2>
+                <button
+                  type="button"
+                  className="primary-button"
+                  onClick={handleExportCsv}
+                >
+                  CSVを書き出す
+                </button>
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={handleExportProject}
+                >
+                  プロジェクトを書き出す
+                </button>
+              </div>
+
+              {exportMessage && (
+                <pre className={exportMessage.includes("失敗") || exportMessage.includes("できません") || exportMessage.includes("一致") || exportMessage.includes("検証") || exportMessage.includes("不正") || exportMessage.includes("読み込みに失敗") || exportMessage.includes("対応して") ? "export-message export-message--error" : "export-message"}>
+                  {exportMessage}
+                </pre>
+              )}
+
+              <h3 className="stats-subheading">MVP受け入れチェック</h3>
+              <ul className="acceptance-list">
+                <li>ローカル読み込み: <strong>対応</strong></li>
+                <li>デフォルトブロック 30/30/40: <strong>{blocks.length === 3 && blocks[0].type === "stop" && blocks[1].type === "normal" && blocks[2].type === "finish" ? "現在は一致" : "編集済み"}</strong></li>
+                <li>ブロック境界・種別・範囲編集: <strong>対応</strong></li>
+                <li>数値設定入力: <strong>{validateGeneratorSettings(settings).length === 0 ? "有効" : "警告あり"}</strong></li>
+                <li>統計表示: <strong>対応</strong></li>
+                <li>CSV検証: <strong>{motion.validation.valid ? "検証済み" : "検証エラー"}</strong></li>
+                <li>プロジェクト保存/復元: <strong>対応</strong></li>
+                <li>外部アップロード: <strong>なし</strong></li>
+              </ul>
+            </section>
           </>
         )}
 
         <div className="stage-note">
-          次のステージ: Stage 6 — Export, project files, and MVP acceptance（CSV・プロジェクトJSON出力と受け入れ確認）
+          MVP完了 — ローカル編集、CSV出力、プロジェクト保存/読込が利用できます
         </div>
       </main>
     </div>

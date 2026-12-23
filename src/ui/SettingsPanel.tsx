@@ -3,6 +3,7 @@ import {
   type GeneratorSettings,
   type MainChannelMode,
 } from "../project/types";
+import { useEffect, useRef, useState } from "react";
 
 interface SettingsPanelProps {
   settings: GeneratorSettings;
@@ -10,17 +11,54 @@ interface SettingsPanelProps {
 }
 
 export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
+  const editingKeysRef = useRef<Set<string>>(new Set());
+
+  useEffect(() => {
+    setDrafts((prev) => {
+      const next = { ...prev };
+      const sync = (key: string, value: string) => {
+        if (!editingKeysRef.current.has(key)) next[key] = value;
+      };
+      sync("silenceThresholdDb",
+        settings.silenceThresholdDb === null ? "" : String(settings.silenceThresholdDb));
+      sync("silenceStopDurationSec", String(settings.silenceStopDurationSec));
+      sync("gapHangoverSec", String(settings.gapHangoverSec));
+      sync("minDirectionHoldSec", String(settings.minDirectionHoldSec));
+      sync("targetDirectionHoldSec", String(settings.targetDirectionHoldSec));
+      sync("rampIntervalSec", String(settings.rampIntervalSec));
+      sync("rampAmplitude", String(settings.rampAmplitude));
+      sync("stimulationLoadThreshold", String(settings.stimulationLoadThreshold));
+      sync("forcedRestDurationSec", String(settings.forcedRestDurationSec));
+      sync("absoluteSpeedMin", String(settings.absoluteSpeedMin));
+      sync("absoluteSpeedMax", String(settings.absoluteSpeedMax));
+      sync("normalSpeedMin", String(settings.normalSpeedMin));
+      sync("normalSpeedMax", String(settings.normalSpeedMax));
+      return next;
+    });
+  }, [settings]);
+
   const updateNumber = (
     key: keyof GeneratorSettings,
     raw: string,
-    fallback: number,
   ) => {
+    editingKeysRef.current.add(String(key));
+    setDrafts((prev) => ({ ...prev, [key]: raw }));
+    if (raw.trim() === "") return;
     const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) {
-      onChange({ ...settings, [key]: fallback });
-      return;
-    }
-    onChange({ ...settings, [key]: parsed });
+    if (Number.isFinite(parsed)) onChange({ ...settings, [key]: parsed });
+  };
+
+  const finishEditing = (key: keyof GeneratorSettings) => {
+    editingKeysRef.current.delete(String(key));
+    setDrafts((prev) => ({
+      ...prev,
+      [key]: key === "silenceThresholdDb"
+        ? settings.silenceThresholdDb === null
+          ? ""
+          : String(settings.silenceThresholdDb)
+        : String(settings[key]),
+    }));
   };
 
   const validationWarnings = validateGeneratorSettings(settings);
@@ -62,9 +100,14 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="1"
             placeholder="自動"
-            value={settings.silenceThresholdDb ?? ""}
+            value={drafts.silenceThresholdDb ?? ""}
             onChange={(e) => {
               const raw = e.target.value.trim();
+              editingKeysRef.current.add("silenceThresholdDb");
+              setDrafts((prev) => ({
+                ...prev,
+                silenceThresholdDb: e.target.value,
+              }));
               if (raw === "") {
                 onChange({ ...settings, silenceThresholdDb: null });
                 return;
@@ -74,6 +117,7 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
                 onChange({ ...settings, silenceThresholdDb: parsed });
               }
             }}
+            onBlur={() => finishEditing("silenceThresholdDb")}
           />
           <small>空欄時はトラック内のノイズフロアから自動推定</small>
         </label>
@@ -84,10 +128,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="0.1"
             min="0"
-            value={settings.silenceStopDurationSec}
+            value={drafts.silenceStopDurationSec ?? String(settings.silenceStopDurationSec)}
             onChange={(e) =>
-              updateNumber("silenceStopDurationSec", e.target.value, 1.0)
+              updateNumber("silenceStopDurationSec", e.target.value)
             }
+            onBlur={() => finishEditing("silenceStopDurationSec")}
           />
           <small>これ未満の短い間は低速で橋渡し</small>
         </label>
@@ -98,10 +143,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="0.1"
             min="0"
-            value={settings.gapHangoverSec}
+            value={drafts.gapHangoverSec ?? String(settings.gapHangoverSec)}
             onChange={(e) =>
-              updateNumber("gapHangoverSec", e.target.value, 1.0)
+              updateNumber("gapHangoverSec", e.target.value)
             }
+            onBlur={() => finishEditing("gapHangoverSec")}
           />
           <small>細かなON/OFF切り替えを防ぐ</small>
         </label>
@@ -112,10 +158,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="0.1"
             min="1.0"
-            value={settings.minDirectionHoldSec}
+            value={drafts.minDirectionHoldSec ?? String(settings.minDirectionHoldSec)}
             onChange={(e) =>
-              updateNumber("minDirectionHoldSec", e.target.value, 1.0)
+              updateNumber("minDirectionHoldSec", e.target.value)
             }
+            onBlur={() => finishEditing("minDirectionHoldSec")}
           />
           <small>下限 1.0 秒（短い反転を防止）</small>
         </label>
@@ -126,10 +173,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="0.5"
             min="1.0"
-            value={settings.targetDirectionHoldSec}
+            value={drafts.targetDirectionHoldSec ?? String(settings.targetDirectionHoldSec)}
             onChange={(e) =>
-              updateNumber("targetDirectionHoldSec", e.target.value, 4.0)
+              updateNumber("targetDirectionHoldSec", e.target.value)
             }
+            onBlur={() => finishEditing("targetDirectionHoldSec")}
           />
           <small>低速ほど長く、フィニッシュは適度に維持</small>
         </label>
@@ -140,10 +188,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="0.1"
             min="0.1"
-            value={settings.rampIntervalSec}
+            value={drafts.rampIntervalSec ?? String(settings.rampIntervalSec)}
             onChange={(e) =>
-              updateNumber("rampIntervalSec", e.target.value, 0.4)
+              updateNumber("rampIntervalSec", e.target.value)
             }
+            onBlur={() => finishEditing("rampIntervalSec")}
           />
           <small>初期ガイド: 0.4 秒</small>
         </label>
@@ -155,8 +204,9 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             step="1"
             min="0"
             max="20"
-            value={settings.rampAmplitude}
-            onChange={(e) => updateNumber("rampAmplitude", e.target.value, 5)}
+            value={drafts.rampAmplitude ?? String(settings.rampAmplitude)}
+            onChange={(e) => updateNumber("rampAmplitude", e.target.value)}
+            onBlur={() => finishEditing("rampAmplitude")}
           />
           <small>目標速度 ± 変動幅</small>
         </label>
@@ -167,10 +217,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="5"
             min="10"
-            value={settings.stimulationLoadThreshold}
+            value={drafts.stimulationLoadThreshold ?? String(settings.stimulationLoadThreshold)}
             onChange={(e) =>
-              updateNumber("stimulationLoadThreshold", e.target.value, 100)
+              updateNumber("stimulationLoadThreshold", e.target.value)
             }
+            onBlur={() => finishEditing("stimulationLoadThreshold")}
           />
           <small>小さいほど休憩が多くなる</small>
         </label>
@@ -181,10 +232,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             type="number"
             step="0.5"
             min="0.5"
-            value={settings.forcedRestDurationSec}
+            value={drafts.forcedRestDurationSec ?? String(settings.forcedRestDurationSec)}
             onChange={(e) =>
-              updateNumber("forcedRestDurationSec", e.target.value, 2.0)
+              updateNumber("forcedRestDurationSec", e.target.value)
             }
+            onBlur={() => finishEditing("forcedRestDurationSec")}
           />
           <small>負荷上限到達時の休憩時間</small>
         </label>
@@ -196,10 +248,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             step="1"
             min="20"
             max="90"
-            value={settings.absoluteSpeedMin}
+            value={drafts.absoluteSpeedMin ?? String(settings.absoluteSpeedMin)}
             onChange={(e) =>
-              updateNumber("absoluteSpeedMin", e.target.value, 20)
+              updateNumber("absoluteSpeedMin", e.target.value)
             }
+            onBlur={() => finishEditing("absoluteSpeedMin")}
           />
           <small>生成下限 (20–90)</small>
         </label>
@@ -211,10 +264,11 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             step="1"
             min="20"
             max="90"
-            value={settings.absoluteSpeedMax}
+            value={drafts.absoluteSpeedMax ?? String(settings.absoluteSpeedMax)}
             onChange={(e) =>
-              updateNumber("absoluteSpeedMax", e.target.value, 90)
+              updateNumber("absoluteSpeedMax", e.target.value)
             }
+            onBlur={() => finishEditing("absoluteSpeedMax")}
           />
           <small>生成上限 (20–90)</small>
         </label>
@@ -226,8 +280,9 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             step="1"
             min="20"
             max="90"
-            value={settings.normalSpeedMin}
-            onChange={(e) => updateNumber("normalSpeedMin", e.target.value, 30)}
+            value={drafts.normalSpeedMin ?? String(settings.normalSpeedMin)}
+            onChange={(e) => updateNumber("normalSpeedMin", e.target.value)}
+            onBlur={() => finishEditing("normalSpeedMin")}
           />
           <small>通常レンジ下限 (初期: 30)</small>
         </label>
@@ -239,8 +294,9 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             step="1"
             min="20"
             max="90"
-            value={settings.normalSpeedMax}
-            onChange={(e) => updateNumber("normalSpeedMax", e.target.value, 80)}
+            value={drafts.normalSpeedMax ?? String(settings.normalSpeedMax)}
+            onChange={(e) => updateNumber("normalSpeedMax", e.target.value)}
+            onBlur={() => finishEditing("normalSpeedMax")}
           />
           <small>通常レンジ上限 (初期: 80)</small>
         </label>
@@ -254,7 +310,7 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
               onChange({ ...settings, outputSuffix: e.target.value })
             }
           />
-          <small>Stage 6 出力時に使用（初期: _UFO）</small>
+          <small>CSV出力時に使用（初期: _UFO）</small>
         </label>
       </div>
     </section>

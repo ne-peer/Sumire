@@ -152,6 +152,7 @@ export function Waveform({
     // Generated speed curve overlay (0..90 mapped bottom-to-top)
     if (frameTrace.length > 0) {
       const maxSpeedPerCol = new Float32Array(width);
+      const minSpeedPerCol = new Float32Array(width);
       const colHasData = new Uint8Array(width);
 
       for (let i = 0; i < frameTrace.length; i += 1) {
@@ -160,11 +161,51 @@ export function Waveform({
           width - 1,
           Math.max(0, Math.floor((t.timeSec / durationSec) * width)),
         );
-        if (!colHasData[x] || t.renderedSpeed > maxSpeedPerCol[x]) {
+        if (!colHasData[x]) {
+          minSpeedPerCol[x] = t.renderedSpeed;
           maxSpeedPerCol[x] = t.renderedSpeed;
           colHasData[x] = 1;
+        } else {
+          if (t.renderedSpeed < minSpeedPerCol[x]) {
+            minSpeedPerCol[x] = t.renderedSpeed;
+          }
+          if (t.renderedSpeed > maxSpeedPerCol[x]) {
+            maxSpeedPerCol[x] = t.renderedSpeed;
+          }
         }
       }
+
+      // Filled min/max envelope makes short rests visible on long tracks.
+      ctx.fillStyle = isDark
+        ? "rgba(251, 146, 60, 0.14)"
+        : "rgba(234, 88, 12, 0.12)";
+      ctx.beginPath();
+      let startedUpper = false;
+      for (let x = 0; x < width; x += 1) {
+        if (!colHasData[x]) continue;
+        const y =
+          CANVAS_HEIGHT -
+          8 -
+          (Math.max(0, Math.min(1, maxSpeedPerCol[x] / SPEED_MAX)) *
+            (CANVAS_HEIGHT - 16));
+        if (!startedUpper) {
+          ctx.moveTo(x, y);
+          startedUpper = true;
+        } else {
+          ctx.lineTo(x, y);
+        }
+      }
+      for (let x = width - 1; x >= 0; x -= 1) {
+        if (!colHasData[x]) continue;
+        const y =
+          CANVAS_HEIGHT -
+          8 -
+          (Math.max(0, Math.min(1, minSpeedPerCol[x] / SPEED_MAX)) *
+            (CANVAS_HEIGHT - 16));
+        ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.fill();
 
       ctx.strokeStyle = speedLineColor;
       ctx.lineWidth = 1.6;
