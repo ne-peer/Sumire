@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 6 complete (export, project files, and MVP acceptance)
+- Phase: Stage 6 complete; Stages 7–10 planned from real-track feedback
 - Platform: local web app
-- Repository documents: English only
-- Next task: MVP feedback/tuning; no implementation stage remains in the current plan
+- Repository technical documents: English only; root README is Japanese user documentation
+- Next task: Stage 7 unified file intake
 
 ## Current decisions
 
@@ -20,7 +20,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Attachment coefficient is adjusted during playback, not in the generator.
 - Context assist is a future feature.
 - Thresholds are editable through text/number inputs from the MVP.
-- Repository documents are English only. Japanese history is maintained outside the repository by Sumire.
+- Repository technical documents are English only. The root README is Japanese user documentation following WhiteRoom. Japanese history is maintained outside the repository by Sumire.
+- Direction `0` is treated as clockwise/right rotation until real-device checking disproves it.
+- Playback/simulation belongs in the editing screen, not a separate simulator.
+- Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
 
@@ -328,9 +331,7 @@ Known issues:
 
 ## Next recommended task
 
-MVP Stage 6 is complete. Recommended next work is real-track feedback/tuning, without changing the 20–90 safety limits or minimum 1.0-second direction hold.
-
-Optional future work: synchronized audio playhead/playback, project-format improvements, or context assist only if explicitly requested.
+Implement Stage 7 from `docs/IMPLEMENTATION_PLAN.md`: unified drag-and-drop/file-picker intake for audio and project JSON. Then proceed one stage at a time through integrated playback/simulation, seeded motion variation, and feedback acceptance.
 
 ## Handoff template
 

@@ -182,6 +182,18 @@ Rejected because local files, persistence, batch processing, and future local AS
 
 Rejected for MVP weight. Reconsider Tauri/Electron only when native capabilities become necessary.
 
+## 2026-12-23: Post-MVP playback, simulation, and variation
+
+Real-track generation and export succeeded. The owner requested:
+
+- automatic drag-and-drop routing for audio and project JSON, including dropping both together
+- audio playback, seeking, playhead, and signed speed-meter simulation integrated into the editing screen rather than a separate simulator
+- waveform click to seek, drag to select a range, and a dedicated seek bar
+- play/pause, ±5 second seek, playback-rate selection, selected-range loop, split at playhead, and easy stop conversion
+- clear messaging when a file can be analyzed but cannot be played by the browser
+- seeded bounded variation for rest timing/duration, direction holds, and micro-speed behavior so timing is not predictable, while preserving reproducibility through the project seed
+- direction `0` treated as clockwise/right rotation until real-device checking disproves it
+
 ## Open questions
 
 - Exact Dankelheit CSV file-association rule

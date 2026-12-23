@@ -141,6 +141,17 @@ Do not share real audio-work names or private content externally unless necessar
 | 2026-12-23 | Specification | Chose local web app, default blocks 30/30/40, normal speed 30–80, absolute limits 20–90 | MVP specification created | Implement with external AI agents |
 | 2026-12-23 | Documentation | Added `AGENTS.md`, English canonical documents, and state handoff process | Repository prepared for rotating agents | Use English documents as AI-facing source of truth |
 
+### 2026-12-23 Real-track MVP feedback
+
+- Track: anonymous, 8:41 audio.
+- Blocks tested: tease 30%, normal 30%, finish 40%.
+- Result: generation and export succeeded; owner judged the result promising.
+- Observed statistics: tease duty 97.4%, mean speed 33.7; normal duty 91.0%, mean speed 50.6; finish duty 85.5%, mean speed 72.0.
+- Problem: every forced rest was exactly 2.0 seconds and finish rests recurred at predictable intervals, creating a mechanical feel.
+- Problem: project JSON drag and drop produced an unsupported-audio-format error.
+- Requested: integrated editing-screen playback/seeking/simulation, signed speed meter, seeded variation, and friendly unified file intake.
+- Decision: implement Stages 7–10 in `docs/IMPLEMENTATION_PLAN.md` before further parameter tuning.
+
 ## 7. Change history
 
 ### 2026-12-23 Stage 6

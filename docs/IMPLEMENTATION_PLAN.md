@@ -183,6 +183,95 @@ Checkpoint:
 
 Suggested commit message: `feat: complete MVP export workflow`
 
+## Stage 7: Unified file intake
+
+Goal: make drag and drop understand every file type the editor accepts.
+
+Implement:
+
+- Classify dropped/selected files as audio, project JSON, or unsupported using extension, MIME type, and project-content validation where needed.
+- Dropping a project JSON alone loads it as a pending project or restores it against already-loaded matching audio.
+- Dropping audio and project JSON together loads both and restores blocks/settings after duration validation.
+- Keep existing picker behavior working.
+- Unsupported files show a friendly Japanese message naming supported audio formats and project JSON; do not report project JSON as an unsupported audio format.
+- Add unit tests for classification and mixed-file intake decisions where practical.
+
+Checkpoint:
+
+- Project JSON drag and drop works alone, with matching audio already loaded, and together with its audio file.
+- Invalid JSON and duration mismatch still produce clear errors.
+- Tests and production build pass; `docs/STATE.md` is updated.
+
+Suggested commit message: `fix: route dropped project files correctly`
+
+## Stage 8: Integrated playback and motion simulation
+
+Goal: let the user listen, seek, edit, and inspect generated motion without an external player.
+
+Implement:
+
+- Retain the loaded local File/Blob for browser media playback through an object URL; revoke it on replacement/unmount.
+- Add play/pause, seek bar, current time/duration, ±5 second seek, playback-rate selection, and selected-range loop.
+- Draw one synchronized playhead across waveform, block lane, and speed curve.
+- Add one center-origin signed speed meter. Direction `0` is clockwise/right and positive; direction `1` is counterclockwise/left and negative; speed `0` is centered.
+- Show current direction, speed, block type, and rest/stop state derived from audio current time and latest generated motion.
+- Waveform short click seeks; drag beyond a small threshold selects a range; seek bar only seeks.
+- Add split-at-playhead and easy stop conversion from the current position/selection using existing block operations and undo.
+- If the browser cannot play an analyzable file, show a clear playback-unavailable message while keeping editing/export available.
+- Avoid full React rerenders at animation-frame rate where practical; isolate playhead/meter updates.
+- Add tests for motion-state lookup and click-versus-drag decision logic where practical.
+
+Checkpoint:
+
+- The user can play, pause, seek, loop a selected range, edit blocks, and watch the meter without leaving the editor.
+- Editing while playing updates simulation from the latest generated motion.
+- Long WAV playback does not require retaining decoded PCM.
+- Tests and production build pass; `docs/STATE.md` is updated.
+
+Suggested commit message: `feat: add integrated playback simulation`
+
+## Stage 9: Seeded motion variation
+
+Goal: remove predictable fixed rest and reversal timing without losing reproducibility.
+
+Implement:
+
+- Add a deterministic seeded PRNG and a seed setting persisted in browser settings and project JSON.
+- Add a reroll action that changes only the seed.
+- Vary stimulation-load threshold per rest cycle by about ±20%.
+- Vary forced-rest duration around the configured guide; with a 2.0-second guide, use roughly 1.2–3.2 seconds concentrated near the guide.
+- Vary target direction holds by about ±35%, with occasional longer holds; preserve the hard 1.0-second minimum.
+- Add small bounded speed/ramp variation without frame jitter or limit violations.
+- Preserve stop blocks, silence behavior, speed limits, validation, and synchronous export regeneration.
+- Add tests proving same-seed reproducibility, different-seed variation, non-constant forced rests, and invariant preservation.
+
+Checkpoint:
+
+- Regenerating with the same seed reproduces the same CSV.
+- Rerolling changes rest/reversal timing while statistics remain in the intended range.
+- Tests and production build pass; `docs/STATE.md` is updated.
+
+Suggested commit message: `feat: add seeded motion variation`
+
+## Stage 10: Feedback acceptance and documentation
+
+Goal: verify Stages 7–9 as one editing workflow and update user documentation.
+
+Implement:
+
+- Run the full test suite and production build.
+- Check project JSON drag and drop, integrated playback/simulation, editing while playing, range loop, split-at-playhead, stop conversion, seed reroll, project restore, and CSV export.
+- Update the Japanese root `README.md` usage section for playback, simulation, drag-and-drop project loading, and seed reroll.
+- Record remaining known issues in `docs/STATE.md`; do not add context assist or attachment-coefficient controls.
+
+Checkpoint:
+
+- The complete edit-listen-simulate-reroll-export loop works locally.
+- README matches actual behavior.
+- Tests and production build pass.
+
+Suggested commit message: `docs: document playback simulation workflow`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -210,5 +299,9 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 4 motion generation: Gemini Hydrogen, High thinking for algorithm work.
 - Stage 5 GUI: Gemini Helium, Medium thinking for routine UI work. Use Gemini Hydrogen, Medium thinking for complex drag/editing behavior.
 - Stage 6 export and acceptance: Gemini Helium, Medium thinking, escalating only for failures.
+- Stage 7 file intake: Gemini Helium, Medium thinking.
+- Stage 8 playback/simulation GUI: Gemini Hydrogen, Medium thinking; High only for synchronization or interaction conflicts.
+- Stage 9 seeded variation: Gemini Hydrogen, Medium or High thinking.
+- Stage 10 acceptance/documentation: Gemini Helium, Medium thinking.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

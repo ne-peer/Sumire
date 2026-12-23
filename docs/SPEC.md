@@ -106,7 +106,7 @@ Example rows:
 Rules:
 
 - Time unit: 100 ms. For example, `4140` means 414.0 seconds.
-- Direction: `0` or `1`.
+- Direction: `0` or `1`. Current working assumption: `0` is clockwise/right rotation and `1` is counterclockwise/left rotation. This must be easy to correct if real-device checking disproves it.
 - Speed: `0`, or an integer from 20 to 90.
 - Normal speed gradient: 30 to 80.
 - Encoding: UTF-8 with BOM.
@@ -381,6 +381,19 @@ Initial values:
 
 Prefer speech or silence boundaries after the target hold. If no boundary appears, reverse at the scheduled time.
 
+### Seeded variation
+
+Fixed rest timing and fixed direction holds feel mechanical and predictable. Motion generation must include bounded variation:
+
+- Use a deterministic seeded pseudorandom generator. The same audio analysis, blocks, settings, and seed must reproduce the same motion.
+- Store the seed in project JSON and persisted settings. Provide a reroll action that chooses a new seed without changing blocks.
+- Vary the stimulation-load threshold per rest cycle, initially within about ±20%.
+- Vary forced-rest duration around the configured guide, initially about 1.2–3.2 seconds when the guide is 2.0 seconds. Do not emit every forced rest at exactly the guide duration.
+- Vary each target direction hold, initially within about ±35%, with occasional longer holds. Preserve the hard 1.0-second minimum.
+- Add small bounded variation to speed/ramp timing without breaking speed limits or creating frame-by-frame jitter.
+- Prefer distributions concentrated near the guide value over uniform extremes.
+- Variation must not override stop blocks, natural-silence stops, speed limits, or direction-hold validation.
+
 ### Rest scheduling
 
 Rests come from two sources:
@@ -478,7 +491,32 @@ Statistics before export:
 - rest count
 - CSV row count
 
-Audio playback with synchronized playhead, block, and generated speed is useful but lower priority than CSV generation and block editing.
+### Integrated playback and motion simulation
+
+Playback and simulation are part of the editing screen, not a separate screen. The editor must provide:
+
+- play/pause, seek bar, current time and duration
+- seek backward/forward by 5 seconds
+- playback-rate selection
+- loop playback of the selected range
+- a playhead synchronized across waveform, block lane, and speed curve
+- one center-origin signed speed meter for UFOSA output: clockwise/right is positive, counterclockwise/left is negative, stopped is centered
+- current direction, speed, block type, and rest/stop state
+- split the block at the current playback position
+- convert the selected range or a range starting at the current position to a stop block using existing editing operations
+
+Interaction rules:
+
+- A short waveform click seeks to that position.
+- Dragging beyond a small movement threshold selects a range.
+- The seek bar always controls playback position and never selects an editing range.
+- Editing blocks or settings while playing updates the simulated motion from the latest generated result. The UI must make stale/regenerating state clear if regeneration is debounced.
+- The meter derives its state from audio current time and the generated motion. Do not smooth or interpolate so much that it visibly lags the CSV state; only minor visual smoothing is allowed.
+- Playback should pass the local File/Blob to the browser media element through an object URL. Do not retain fully decoded PCM solely for playback.
+- If analysis succeeds but the browser cannot play the format, keep editing/export available and show a clear message that in-app playback is unavailable for that file.
+- Revoke object URLs when replacing audio or unmounting.
+
+Imported CSV simulation is desirable for debugging existing files. If implemented, generated motion and imported CSV must be clearly labeled as different simulation sources and must not overwrite editing blocks or settings.
 
 ## 13. Architecture
 
@@ -560,6 +598,11 @@ At minimum, test:
 - speed clamping
 - rest scheduling: higher speed rests sooner
 - main-channel selection
+- file intake classification for audio, project JSON, and unsupported files
+- seeded motion reproducibility and different-seed variation
+- forced rests are not all exactly the configured guide duration
+- direction holds vary while respecting the 1.0-second minimum
+- motion state lookup at a playback time, including before the first row and after the final stop
 
 Do not commit real audio works. Use synthetic audio or generated fixtures.
 
@@ -601,3 +644,13 @@ The MVP is acceptable when:
 | フィニッシュ | finish | Strong movement for climax/finish sections |
 | 停止 | stop | No movement |
 | 変に止まるくらいなら動いている方がいい | Prefer moving over stopping awkwardly | Core generation philosophy |
+
+
+## 19. Post-MVP feedback requirements (2026-12-23)
+
+Real-track operation succeeded. The next requirements are:
+
+1. Drag-and-drop intake must classify audio and project JSON automatically. Dropping audio and project JSON together must load both and restore the project. Unsupported files must receive a friendly message naming the supported audio formats and project JSON.
+2. Playback, seeking, playhead, and signed speed-meter simulation must be integrated into the editing screen as specified in section 12.
+3. Rest timing, rest duration, direction holds, and micro-speed behavior must use seeded bounded variation as specified in section 10.
+4. Direction `0` is treated as clockwise/right rotation until real-device checking proves otherwise.

@@ -51,6 +51,9 @@ The passing level is: while speech is present, the device keeps moving in a way 
 - Default blocks are: first 30% stop, middle 30% normal, remaining 40% finish.
 - Threshold settings must be editable through text/number inputs from the MVP onward.
 - Context assist using transcription and an LLM is a future feature. Design extension points, but do not implement it in the MVP unless explicitly requested.
+- Direction `0` is treated as clockwise/right rotation and direction `1` as counterclockwise/left rotation until real-device checking disproves it.
+- Playback, seeking, playhead, and signed speed-meter simulation belong in the editing screen, not a separate simulator.
+- Rest and reversal timing must use seeded bounded variation; do not return to fixed predictable timing. The same seed and inputs must reproduce the same motion.
 
 ## Stimulation model constraints
 
