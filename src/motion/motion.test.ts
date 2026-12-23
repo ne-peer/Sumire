@@ -301,6 +301,61 @@ describe("Stage 4 motion generation", () => {
     }
   });
 
+  it("reproduces the same seed and varies another seed with valid invariants", () => {
+    const frames = makeSyntheticFrames(600, () => ({
+      excitement: 0.75,
+      voiceActive: true,
+    }));
+    const blocks = [makeBlock("b1", "finish", 0, 60)];
+
+    const runA = generateMotion({
+      frames,
+      blocks,
+      settings: { ...DEFAULT_SETTINGS, motionSeed: 12345 },
+      durationSec: 60,
+    });
+    const runA2 = generateMotion({
+      frames,
+      blocks,
+      settings: { ...DEFAULT_SETTINGS, motionSeed: 12345 },
+      durationSec: 60,
+    });
+    const runB = generateMotion({
+      frames,
+      blocks,
+      settings: { ...DEFAULT_SETTINGS, motionSeed: 98765 },
+      durationSec: 60,
+    });
+
+    expect(runA.events).toEqual(runA2.events);
+    expect(runA.events).not.toEqual(runB.events);
+    expect(runA.validation.valid).toBe(true);
+    expect(runB.validation.valid).toBe(true);
+    for (const frame of [...runA.frameTrace, ...runB.frameTrace]) {
+      expect(
+        frame.renderedSpeed === 0 ||
+          (frame.renderedSpeed >= 20 && frame.renderedSpeed <= 90),
+      ).toBe(true);
+    }
+
+    const restDurations: number[] = [];
+    for (const run of [runA, runB]) {
+      let restStart = -1;
+      for (let i = 0; i <= run.frameTrace.length; i += 1) {
+        const stopped =
+          i < run.frameTrace.length &&
+          run.frameTrace[i].restReason === "stimulation-load";
+        if (stopped && restStart < 0) restStart = i;
+        if (!stopped && restStart >= 0) {
+          restDurations.push((i - restStart) / 10);
+          restStart = -1;
+        }
+      }
+    }
+    expect(restDurations.length).toBeGreaterThan(1);
+    expect(new Set(restDurations.map((duration) => duration.toFixed(1))).size).toBeGreaterThan(1);
+  });
+
   it("produces deterministic output and valid serialized UFOSA CSV", () => {
     const frames = makeSyntheticFrames(240, (i) => ({
       excitement: 0.25 + 0.65 * Math.sin((i / 240) * Math.PI),

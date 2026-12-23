@@ -132,4 +132,15 @@ describe("persisted settings validation", () => {
     expect(parsePersistedGeneratorSettings("{bad")).toBeNull();
     expect(parsePersistedGeneratorSettings(JSON.stringify({ mainChannel: "auto" }))).toBeNull();
   });
+
+  it("rejects invalid motion seeds", () => {
+    expect(parsePersistedGeneratorSettings(JSON.stringify({
+      ...DEFAULT_SETTINGS,
+      motionSeed: -1,
+    }))).toBeNull();
+    expect(parsePersistedGeneratorSettings(JSON.stringify({
+      ...DEFAULT_SETTINGS,
+      motionSeed: 4294967296,
+    }))).toBeNull();
+  });
 });

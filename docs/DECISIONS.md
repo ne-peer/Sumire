@@ -145,6 +145,17 @@ Decision:
 - Range loop, split at playhead, and stop conversion use existing block operations and undo behavior.
 - Throttle playhead React updates to avoid animation-frame-rate full rerenders.
 
+## Stage 9 seeded motion variation
+
+Decision:
+
+- Store a non-negative 32-bit `motionSeed` in settings and project JSON.
+- Use one deterministic PRNG for rest thresholds/durations, direction holds, and small ramp offsets.
+- Keep stop/silence behavior, speed bounds, minimum direction hold, and CSV validation unchanged.
+- Vary stimulation-load thresholds by ±20% per rest cycle and forced rests around the configured guide within 1.2–3.2 seconds.
+- Vary direction holds by ±35% with occasional longer holds.
+- Vary speed by a bounded ±2 offset at existing ramp ticks without adding 100 ms jitter.
+
 ## Platform and implementation division
 
 Options considered: Electron, local web app, Muse Space.

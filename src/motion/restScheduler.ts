@@ -2,6 +2,7 @@ import type { AudioFrame } from "../audio/types";
 import type { Block } from "../blocks/types";
 import type { GeneratorSettings } from "../project/types";
 import { clamp, SpeedBounds } from "./intensity";
+import { createSeededRandom } from "./seededRandom";
 
 export type RestReason = "none" | "stop-block" | "silence" | "stimulation-load";
 
@@ -98,6 +99,7 @@ export function scheduleRests(params: {
   baseTargetSpeeds: readonly number[];
   settings: GeneratorSettings;
   bounds: SpeedBounds;
+  seed?: number;
 }): RestScheduleFrame[] {
   const { frames, blocksPerFrame, baseTargetSpeeds, settings, bounds } = params;
   const n = frames.length;
@@ -107,14 +109,10 @@ export function scheduleRests(params: {
 
   const dtSec = 0.1;
   const threshold = Math.max(10, settings.stimulationLoadThreshold);
-  const softThreshold = threshold * 0.88;
-  const hardThreshold = threshold;
-  const forcedRestFrames = Math.max(
-    5,
-    Math.round(settings.forcedRestDurationSec * 10),
-  );
-  const forcedRestSec = forcedRestFrames * dtSec;
-  const restRecoveryPerSec = (threshold * 0.65) / forcedRestSec;
+  const rng = createSeededRandom(params.seed ?? settings.motionSeed);
+  let cycleThreshold = threshold * rng.range(0.8, 1.2);
+  let forcedRestFrames = 0;
+  let restRecoveryPerSec = 0;
   const silenceStopFrames = Math.max(
     0,
     Math.round(settings.silenceStopDurationSec * 10),
@@ -130,6 +128,20 @@ export function scheduleRests(params: {
   let load = 0;
   let forcedRestRemaining = 0;
   let consecutiveSilence = 0;
+
+  const startForcedRestCycle = () => {
+    cycleThreshold = threshold * rng.range(0.8, 1.2);
+    const triangular01 =
+      (rng.next() + rng.next()) / 2;
+    const guide = Math.max(0.5, settings.forcedRestDurationSec);
+    const variedDuration = Math.min(
+      3.2,
+      Math.max(1.2, guide + (triangular01 - 0.5) * 2.0),
+    );
+    forcedRestFrames = Math.max(5, Math.round(variedDuration * 10));
+    restRecoveryPerSec =
+      (cycleThreshold * 0.65) / (forcedRestFrames * dtSec);
+  };
 
   // Helper: remaining consecutive non-stop frames after index `i`
   const remainingNonStopFramesAfter = (idx: number): number => {
@@ -217,7 +229,8 @@ export function scheduleRests(params: {
       const loadRate = computeStimulationLoadRatePerSec(bridgedSpeed);
       load = Math.max(0, load + loadRate * dtSec);
 
-      if (load >= hardThreshold || (load >= softThreshold && isBoundary)) {
+      if (load >= cycleThreshold || (load >= cycleThreshold * 0.88 && isBoundary)) {
+        startForcedRestCycle();
         forcedRestRemaining = forcedRestFrames - 1;
         load = Math.max(0, load - restRecoveryPerSec * dtSec);
         result[i] = {
@@ -246,7 +259,8 @@ export function scheduleRests(params: {
 
     // Trigger forced rest cleanly at phrase boundary when approaching limit,
     // or immediately when reaching the stimulation-load threshold.
-    if (load >= hardThreshold || (load >= softThreshold && isBoundary)) {
+    if (load >= cycleThreshold || (load >= cycleThreshold * 0.88 && isBoundary)) {
+      startForcedRestCycle();
       forcedRestRemaining = forcedRestFrames - 1;
       load = Math.max(0, load - restRecoveryPerSec * dtSec);
       result[i] = {

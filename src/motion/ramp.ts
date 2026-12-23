@@ -2,6 +2,7 @@ import type { Block } from "../blocks/types";
 import type { GeneratorSettings } from "../project/types";
 import { clamp, SpeedBounds } from "./intensity";
 import type { RestScheduleFrame } from "./restScheduler";
+import { createSeededRandom } from "./seededRandom";
 
 // Gentle deterministic oscillation pattern (steps of ~2 around target speed)
 const RAMP_WAVE_FACTORS = [0, 0.4, 0.8, 0.4, 0, -0.4, -0.8, -0.4] as const;
@@ -16,6 +17,7 @@ export function rampSpeeds(params: {
   blocksPerFrame: readonly (Block | null)[];
   settings: GeneratorSettings;
   bounds: SpeedBounds;
+  seed?: number;
 }): number[] {
   const { restFrames, blocksPerFrame, settings, bounds } = params;
   const n = restFrames.length;
@@ -36,6 +38,7 @@ export function rampSpeeds(params: {
   let activeTicks = 0;
   let waveTick = 0;
   let prevBlockId: string | null = null;
+  const rng = createSeededRandom(params.seed ?? settings.motionSeed);
 
   for (let i = 0; i < n; i += 1) {
     const rf = restFrames[i];
@@ -84,8 +87,9 @@ export function rampSpeeds(params: {
 
       waveTick = (waveTick + 1) % RAMP_WAVE_FACTORS.length;
       const waveOffset = Math.round(RAMP_WAVE_FACTORS[waveTick] * rampAmplitude);
+      const seededOffset = rng.integer(-2, 2);
       const rendered = clamp(
-        Math.round(currentBaseSpeed + waveOffset),
+        Math.round(currentBaseSpeed + waveOffset + seededOffset),
         minAllowed,
         maxAllowed,
       );

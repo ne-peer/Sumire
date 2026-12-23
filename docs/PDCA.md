@@ -154,6 +154,12 @@ Do not share real audio-work names or private content externally unless necessar
 
 ## 7. Change history
 
+### 2026-12-23 Stage 9
+
+- Added deterministic seeded motion variation for rest cycles, direction holds, and ramp offsets.
+- Added same-seed reproducibility and different-seed variation tests.
+- Change category: algorithm change / UI change.
+
 ### 2026-12-23 Stage 8
 
 - Added integrated browser playback, seek controls, range loop, synchronized playhead, and signed current-motion meter.

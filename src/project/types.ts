@@ -23,6 +23,7 @@ export interface GeneratorSettings {
   normalSpeedMin: number;
   normalSpeedMax: number;
   outputSuffix: string;
+  motionSeed: number;
 }
 
 export const DEFAULT_SETTINGS: GeneratorSettings = {
@@ -41,6 +42,7 @@ export const DEFAULT_SETTINGS: GeneratorSettings = {
   normalSpeedMin: 30,
   normalSpeedMax: 80,
   outputSuffix: "_UFO",
+  motionSeed: 1,
 };
 
 export function validateGeneratorSettings(
@@ -74,6 +76,7 @@ export function validateGeneratorSettings(
     "absoluteSpeedMax",
     "normalSpeedMin",
     "normalSpeedMax",
+    "motionSeed",
   ] as const;
   for (const key of numberKeys) {
     if (typeof value[key] !== "number") {
@@ -89,6 +92,14 @@ export function validateGeneratorSettings(
   }
 
   const settingsValue = value as unknown as GeneratorSettings;
+
+  if (
+    !Number.isInteger(settingsValue.motionSeed) ||
+    settingsValue.motionSeed < 0 ||
+    settingsValue.motionSeed > 4294967295
+  ) {
+    warnings.push("モーションシードは 0–4294967295 の整数で指定してください。");
+  }
 
   if (
     settingsValue.silenceThresholdDb !== null &&

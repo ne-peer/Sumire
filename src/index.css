@@ -607,6 +607,16 @@ body {
   color: #991b1b;
 }
 
+.seed-control {
+  display: flex;
+  gap: 0.35rem;
+}
+
+.seed-control input {
+  min-width: 0;
+  flex: 1;
+}
+
 .acceptance-list {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));

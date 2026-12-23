@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 8 complete; Stage 9 and Stage 10 planned
+- Phase: Stage 9 complete; Stage 10 planned
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 9 seeded motion variation
+- Next task: Stage 10 feedback acceptance and documentation
 
 ## Current decisions
 
@@ -26,6 +26,35 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-23 Stage 9: Seeded motion variation
+
+- Agent/tool: Copilot Fusion Standard
+- Completed:
+  - Added a deterministic seeded PRNG and persisted `motionSeed` setting/project field.
+  - Added settings UI for seed editing and rerolling.
+  - Varied stimulation-load thresholds per rest cycle within ±20%.
+  - Varied forced-rest duration around the configured guide; the implementation uses 1.2–3.2 seconds and stays concentrated near the guide.
+  - Varied target direction holds within ±35% with occasional longer holds while preserving the 1.0-second hard minimum.
+  - Added small seeded ±2 speed/ramp offsets at existing ramp ticks, clamped by existing speed limits.
+  - Preserved stop blocks, silence behavior, validation, and synchronous export regeneration.
+  - Added same-seed, different-seed, rest-duration, and invariant tests.
+  - Did not implement Stage 10 acceptance/documentation or any new playback/context feature.
+- Files changed:
+  - Added `src/motion/seededRandom.ts`
+  - Updated `src/project/types.ts`, `src/project/project.test.ts`, `src/ui/SettingsPanel.tsx`, `src/index.css`, `src/motion/restScheduler.ts`, `src/motion/directionScheduler.ts`, `src/motion/ramp.ts`, `src/motion/motion.test.ts`, `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 9 test files, 60 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Stage 10 full workflow acceptance and final user-documentation verification remain pending.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Stage 10 in `docs/IMPLEMENTATION_PLAN.md`: feedback acceptance and documentation.
 
 ### 2026-12-23 Stage 8: Integrated playback and motion simulation
 
@@ -390,7 +419,7 @@ Known issues:
 
 ## Next recommended task
 
-Implement Stage 9 from `docs/IMPLEMENTATION_PLAN.md`: seeded motion variation. Do not implement Stage 10 in the same checkpoint.
+Implement Stage 10 from `docs/IMPLEMENTATION_PLAN.md`: feedback acceptance and documentation. Do not add another generation or UI stage.
 
 ## Handoff template
 

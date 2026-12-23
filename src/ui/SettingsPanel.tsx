@@ -3,6 +3,7 @@ import {
   type GeneratorSettings,
   type MainChannelMode,
 } from "../project/types";
+import { rerollSeed } from "../motion/seededRandom";
 import { useEffect, useRef, useState } from "react";
 
 interface SettingsPanelProps {
@@ -34,6 +35,7 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
       sync("absoluteSpeedMax", String(settings.absoluteSpeedMax));
       sync("normalSpeedMin", String(settings.normalSpeedMin));
       sync("normalSpeedMax", String(settings.normalSpeedMax));
+      sync("motionSeed", String(settings.motionSeed));
       return next;
     });
   }, [settings]);
@@ -299,6 +301,34 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
             onBlur={() => finishEditing("normalSpeedMax")}
           />
           <small>通常レンジ上限 (初期: 80)</small>
+        </label>
+
+        <label className="setting-field">
+          <span>モーションシード</span>
+          <div className="seed-control">
+            <input
+              type="number"
+              step="1"
+              min="0"
+              max="4294967295"
+              value={drafts.motionSeed ?? String(settings.motionSeed)}
+              onChange={(e) => updateNumber("motionSeed", e.target.value)}
+              onBlur={() => finishEditing("motionSeed")}
+            />
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() =>
+                onChange({
+                  ...settings,
+                  motionSeed: rerollSeed(settings.motionSeed),
+                })
+              }
+            >
+              再抽選
+            </button>
+          </div>
+          <small>同じシードと設定で同じモーションを再生成</small>
         </label>
 
         <label className="setting-field">

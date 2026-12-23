@@ -3,6 +3,7 @@ import type { Block } from "../blocks/types";
 import type { GeneratorSettings } from "../project/types";
 import type { RestScheduleFrame } from "./restScheduler";
 import { Direction, MIN_DIRECTION_HOLD_100MS } from "./types";
+import { createSeededRandom } from "./seededRandom";
 
 function computeTargetHoldFrames(
   baseTargetFrames: number,
@@ -31,6 +32,7 @@ export function scheduleDirections(params: {
   rampedSpeeds: readonly number[];
   blocksPerFrame: readonly (Block | null)[];
   settings: GeneratorSettings;
+  seed?: number;
 }): Direction[] {
   const { frames, restFrames, rampedSpeeds, blocksPerFrame, settings } = params;
   const n = rampedSpeeds.length;
@@ -52,6 +54,8 @@ export function scheduleDirections(params: {
   let hasHadActive = false;
   let wasStopped = true;
   let activeHoldFrames = 0;
+  const rng = createSeededRandom(params.seed ?? settings.motionSeed);
+  let targetHoldFrames = baseTargetHoldFrames;
 
   for (let i = 0; i < n; i += 1) {
     const speed = rampedSpeeds[i];
@@ -69,6 +73,23 @@ export function scheduleDirections(params: {
       hasHadActive = true;
       wasStopped = false;
       activeHoldFrames = 1;
+      const block = blocksPerFrame[i];
+      const base = computeTargetHoldFrames(
+        baseTargetHoldFrames,
+        minHoldFrames,
+        speed,
+        block,
+      );
+      targetHoldFrames = Math.max(
+        minHoldFrames,
+        Math.round(base * rng.range(0.65, 1.35)),
+      );
+      if (rng.next() < 0.12) {
+        targetHoldFrames = Math.max(
+          targetHoldFrames,
+          Math.round(base * 1.5),
+        );
+      }
       directions[i] = currentDir;
       continue;
     }
@@ -82,12 +103,6 @@ export function scheduleDirections(params: {
     const isPreferredPoint =
       isBoundary || isSpeedTrough || isSilenceBridge || isBlockBoundary;
 
-    const targetHoldFrames = computeTargetHoldFrames(
-      baseTargetHoldFrames,
-      minHoldFrames,
-      speed,
-      block,
-    );
     const maxHoldFrames = Math.max(
       minHoldFrames + 5,
       Math.round(targetHoldFrames * 1.35),
