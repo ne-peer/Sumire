@@ -20,6 +20,7 @@ import {
   DEFAULT_SETTINGS,
   parsePersistedGeneratorSettings,
   validateGeneratorSettings,
+  type AnalysisSource,
   type GeneratorSettings,
   type ProjectData,
 } from "../project/types";
@@ -63,6 +64,11 @@ function safeOutputSuffix(suffix: string): string {
     return "_UFO";
   }
   return trimmed;
+}
+
+function analysisSourceLabel(source: AnalysisSource): string {
+  if (source === "combined") return "合成値（左右両方）";
+  return source === "left" ? "左のみ" : "右のみ";
 }
 
 function downloadText(fileName: string, text: string, type: string) {
@@ -162,13 +168,13 @@ export function App() {
       return null;
     }
     return analyzeAudioFrames(rawAudio, {
-      mainChannel: settings.mainChannel,
+      analysisSource: settings.analysisSource,
       silenceThresholdDb: settings.silenceThresholdDb,
       gapHangoverSec: settings.gapHangoverSec,
     });
   }, [
     rawAudio,
-    settings.mainChannel,
+    settings.analysisSource,
     settings.silenceThresholdDb,
     settings.gapHangoverSec,
   ]);
@@ -807,8 +813,8 @@ export function App() {
             {analysis && (
               <span className="loaded-file-meta">
                 {analysis.fileName}（{formatTime(analysis.durationSec)} /{" "}
-                {analysis.sampleRate} Hz / {analysis.channelCount} ch / 主ch:{" "}
-                {analysis.selectedMainChannel} / 有声率:{" "}
+                {analysis.sampleRate} Hz / {analysis.channelCount} ch / 解析:{" "}
+                {analysisSourceLabel(analysis.analysisSource)} / 有声率:{" "}
                 {formatPercent(analysis.voiceActiveRatio)}）
               </span>
             )}
@@ -1018,6 +1024,7 @@ export function App() {
               <Waveform
                 key={audioLoadRevision}
                 frames={analysis.frames}
+                channelCount={analysis.channelCount}
                 frameTrace={motion.frameTrace}
                 blocks={blocks}
                 durationSec={analysis.durationSec}

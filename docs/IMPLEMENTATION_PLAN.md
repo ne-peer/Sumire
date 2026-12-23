@@ -441,6 +441,40 @@ Owner screen check approved the appearance and read-only reference display. Fix 
 - Add/update unit tests for Shift-wheel pan and overview drag mapping where practical; browser-check frame dragging and Shift-wheel pan.
 - Run tests/build, update README if operation instructions mention wheel behavior, and update STATE. No commit/push unless asked.
 
+## Stage 15: Stereo waveform lanes and analysis source
+
+Goal: fix the specification bug where only one stereo channel was shown/analyzed and left-only speech could be treated as silence.
+
+### Display
+
+- Main waveform always shows both stereo channels as two stacked lanes: left (`L`) above, right (`R`) below, with small labels and a subtle lane separator.
+- Mono audio may show one lane or duplicate-free single-lane presentation; do not invent a second channel.
+- Overview map may use a combined envelope for compactness, but must represent activity from either channel.
+- Integrated rounded blocks, labels, selection, boundary dragging, playhead, generated/reference speed curves, zoom/pan, and click/drag interactions remain aligned across both lanes.
+- Speed curves remain readable over the two-lane waveform; do not obscure either lane.
+
+### Analysis source selection
+
+- Add an analysis-source selector with `合成値（左右両方）`, `左のみ`, and `右のみ`. Default is combined.
+- Display remains two-lane regardless of selected analysis source.
+- Combined analysis: voice activity is active when either channel is active; loudness/excitement use a combined value that does not cancel opposite-phase or one-sided speech (for example max/RMS-style combination, not simple waveform averaging). Simultaneous left/right activity may contribute to excitement.
+- Left-only/right-only analysis uses only that channel for voice activity, loudness, continuity, excitement, and generated motion.
+- Changing source after audio load recomputes analysis-derived frames/excitement and regenerates motion/statistics/simulation without reloading audio or resetting blocks. Preserve viewport, playhead, selection, reference CSV, and Undo history where practical.
+- Persist selected source in browser settings and project JSON.
+- Legacy compatibility: existing `mainChannel: "auto"` migrates to combined; `"left"`/`"right"` migrate to corresponding source. New saves use the new source field or a clearly documented compatible representation. Invalid values remain rejected/fall back safely according to existing settings/project rules.
+- Update labels/help so it is clear the selector affects automatic generation analysis, not waveform display or playback audio.
+
+### Tests/checkpoint
+
+- Synthetic stereo fixtures: left-only speech, right-only speech, alternating channels, simultaneous channels, mono.
+- Combined mode detects left-only and right-only activity; left-only mode ignores right-only activity and vice versa.
+- Two-lane rendering data/labels and overview combined envelope cover either-channel activity.
+- Source switching regenerates motion without resetting blocks; legacy auto/left/right settings/projects load correctly.
+- Browser-check two-lane display, source switching, zoom/pan, boundary editing, reference curves.
+- Full tests/build pass; README and STATE updated.
+
+Suggested commit: `fix: show and analyze both stereo channels`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:

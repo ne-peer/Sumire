@@ -106,7 +106,7 @@ describe("parseWavBlobIncrementally", () => {
 });
 
 describe("selectMainChannel and analyzeAudioFrames", () => {
-  it("selects the stronger channel for stereo audio with different left/right speech", async () => {
+  it("combines both channels while preserving the legacy channel summary helper", async () => {
     // Left: quiet background + brief burst; Right: sustained speech-like signal
     const wavBlob = createSyntheticPcm16WavBlob({
       sampleRate: 8000,
@@ -122,16 +122,104 @@ describe("selectMainChannel and analyzeAudioFrames", () => {
     });
 
     const autoResult = analyzeAudioFrames(raw, { mainChannel: "auto" });
-    expect(autoResult.selectedMainChannel).toBe("right");
+    expect(autoResult.analysisSource).toBe("combined");
     expect(autoResult.rightSummary.activeRatio).toBeGreaterThan(
       autoResult.leftSummary.activeRatio,
     );
+    expect(autoResult.frames[20].mainRms).toBeCloseTo(
+      autoResult.frames[20].rightRms,
+    );
 
-    const forcedLeft = analyzeAudioFrames(raw, { mainChannel: "left" });
-    expect(forcedLeft.selectedMainChannel).toBe("left");
+    const forcedLeft = analyzeAudioFrames(raw, { analysisSource: "left" });
+    expect(forcedLeft.analysisSource).toBe("left");
 
     const monoCheck = selectMainChannel(raw.frames, 1, "right");
     expect(monoCheck.selected).toBe("left");
+  });
+
+  it("detects alternating and simultaneous activity from either stereo channel", async () => {
+    const wavBlob = createSyntheticPcm16WavBlob({
+      sampleRate: 8000,
+      durationSec: 4,
+      leftSampleAt: (t) => {
+        if ((t >= 0.5 && t < 1.5) || (t >= 3 && t < 3.5)) {
+          return 0.3 * Math.sin(2 * Math.PI * 300 * t);
+        }
+        return 0.001;
+      },
+      rightSampleAt: (t) => {
+        if ((t >= 2 && t < 3) || (t >= 3 && t < 3.5)) {
+          return -0.3 * Math.sin(2 * Math.PI * 300 * t);
+        }
+        return 0.001;
+      },
+    });
+    const raw = await parseWavBlobIncrementally(wavBlob);
+    const combined = analyzeAudioFrames(raw, {
+      analysisSource: "combined",
+      gapHangoverSec: 0,
+    });
+    const left = analyzeAudioFrames(raw, {
+      analysisSource: "left",
+      gapHangoverSec: 0,
+    });
+    const right = analyzeAudioFrames(raw, {
+      analysisSource: "right",
+      gapHangoverSec: 0,
+    });
+
+    expect(left.frames[7].voiceActive).toBe(true);
+    expect(left.frames[25].voiceActive).toBe(false);
+    expect(right.frames[7].voiceActive).toBe(false);
+    expect(right.frames[25].voiceActive).toBe(true);
+    expect(combined.frames[7].voiceActive).toBe(true);
+    expect(combined.frames[25].voiceActive).toBe(true);
+    expect(combined.frames[32].mainRms).toBeGreaterThan(0.2);
+
+    const rightMutedRaw = {
+      ...raw,
+      frames: raw.frames.map((frame) => ({
+        ...frame,
+        rightRms: 0,
+        rightPeak: 0,
+      })),
+    };
+    const leftWithRightSignal = analyzeAudioFrames(raw, {
+      analysisSource: "left",
+      gapHangoverSec: 0,
+    });
+    const leftWithMutedRight = analyzeAudioFrames(rightMutedRaw, {
+      analysisSource: "left",
+      gapHangoverSec: 0,
+    });
+    expect(leftWithRightSignal.frames.map((frame) => [
+      frame.mainRms,
+      frame.voiceActive,
+      frame.excitement,
+    ])).toEqual(leftWithMutedRight.frames.map((frame) => [
+      frame.mainRms,
+      frame.voiceActive,
+      frame.excitement,
+    ]));
+  });
+
+  it("keeps mono analysis as a single equivalent source", async () => {
+    const raw = await parseWavBlobIncrementally(createSyntheticPcm16WavBlob({
+      sampleRate: 8000,
+      durationSec: 1,
+      leftSampleAt: () => 0.25,
+    }));
+    const combined = analyzeAudioFrames(raw, { analysisSource: "combined" });
+    const left = analyzeAudioFrames(raw, { analysisSource: "left" });
+    const right = analyzeAudioFrames(raw, { analysisSource: "right" });
+
+    expect(raw.channelCount).toBe(1);
+    expect(combined.frames.map((frame) => frame.mainRms)).toEqual(
+      left.frames.map((frame) => frame.mainRms),
+    );
+    expect(right.frames.map((frame) => frame.mainRms)).toEqual(
+      left.frames.map((frame) => frame.mainRms),
+    );
   });
 });
 

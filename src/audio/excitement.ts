@@ -1,4 +1,5 @@
 import { rmsToDb } from "./voiceActivity";
+import type { AnalysisSource } from "../project/types";
 
 export interface ExcitementInputs {
   relativeLoudness: readonly number[];
@@ -7,6 +8,7 @@ export interface ExcitementInputs {
   leftRms: readonly number[];
   rightRms: readonly number[];
   channelCount: number;
+  analysisSource?: AnalysisSource;
   smoothingRadiusFrames?: number;
 }
 
@@ -52,6 +54,7 @@ export function computeExcitementScores(inputs: ExcitementInputs): number[] {
     leftRms,
     rightRms,
     channelCount,
+    analysisSource = "combined",
     smoothingRadiusFrames = 30, // +/- 3.0s (~6s window)
   } = inputs;
 
@@ -69,7 +72,7 @@ export function computeExcitementScores(inputs: ExcitementInputs): number[] {
     const onset = Math.max(0, Math.min(1, (loudness - prevLoudness) * 2.5));
 
     let simultaneous = 0;
-    if (channelCount >= 2) {
+    if (channelCount >= 2 && analysisSource === "combined") {
       const leftDb = rmsToDb(leftRms[i]);
       const rightDb = rmsToDb(rightRms[i]);
       if (leftDb > -48 && rightDb > -48) {

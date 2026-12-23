@@ -1,4 +1,4 @@
-import type { MainChannelMode } from "../project/types";
+import type { AnalysisSource } from "../project/types";
 
 export type AudioDecoderKind = "wav-chunked" | "web-audio";
 
@@ -55,8 +55,7 @@ export interface AudioAnalysisResult {
   sampleRate: number;
   channelCount: number;
   decoder: AudioDecoderKind;
-  mainChannelMode: MainChannelMode;
-  selectedMainChannel: "left" | "right";
+  analysisSource: AnalysisSource;
   leftSummary: ChannelSummary;
   rightSummary: ChannelSummary;
   noiseFloorDb: number;

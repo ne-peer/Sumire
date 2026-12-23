@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 14 overview drag hardening complete
+- Phase: Stage 15 source-selection follow-up verified
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: No further implementation stage is currently specified
+- Next task: Await human direction; Stage 15 is the latest specified implementation stage
 
 ## Current decisions
 
@@ -24,6 +24,59 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Direction `0` is treated as clockwise/right rotation until real-device checking disproves it.
 - Playback/simulation belongs in the editing screen, not a separate simulator.
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
+
+### 2026-12-24 Stage 15 follow-up: analysis source reaching generated output
+
+- Agent/tool: Copilot SDK in VS Code
+- Root cause:
+  - The shared browser tab still showed the prior `主チャンネル` UI and its Vite server was disconnected. It was stale and did not represent the current Stage 15 app.
+  - On a refreshed current app, `analysisSource` updates analysis synchronously; the selected frames flow into generated motion, statistics, simulation, and synchronous CSV export. No runtime defect reproduced, so no application behavior was changed.
+- Completed:
+  - Added an end-to-end alternating-channel regression test that loads both persisted settings and project settings, then verifies selected-channel voice activity, generated frame speeds, statistics, playback simulation state, and different CSV output for combined/left/right.
+  - Browser-checked combined → left → right → combined with no debounce wait. Voice activity and generated motion statistics/curve changed immediately for each source and returned to the combined result when switched back.
+- Files changed:
+  - Updated `src/project/project.test.ts` and `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser check with a temporary local WAV containing alternating left-only and right-only speech
+- Test results:
+  - `npm test`: passed — 12 test files, 91 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser check: combined 93.8% voice activity / 100.0% active motion; left 50.0% / 68.8%; right 43.8% / 56.3%; switching back restored the combined values immediately. Blocks and playhead remained unchanged.
+- Known issues:
+  - None reproduced after refreshing the current app.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Await the next user-specified implementation stage.
+
+### 2026-12-24 Stage 15: Stereo waveform lanes and analysis source
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Stereo audio displays independent left and right waveform lanes; mono audio displays one lane. The long-track overview uses the larger channel envelope so activity on either side remains visible.
+  - Added a persisted `analysisSource` setting with combined (default), left-only, and right-only options. The selector affects automatic analysis and generated motion, not waveform visibility or playback.
+  - Combined analysis uses non-cancelling channel RMS/peak values and ORs per-channel voice activity. Simultaneous activity contributes to excitement only in combined mode.
+  - Left/right modes derive voice activity, loudness, continuity, and excitement only from the selected channel.
+  - Legacy `mainChannel: auto/left/right` settings and project files migrate to `analysisSource: combined/left/right`; invalid legacy/new values remain rejected. New settings and project exports use `analysisSource`.
+  - Updated Japanese README usage instructions.
+- Files changed:
+  - Updated `src/audio/analyze.ts`, `src/audio/audio.test.ts`, `src/audio/excitement.ts`, `src/audio/types.ts`, `src/csv/exportMotion.test.ts`, `src/project/project.test.ts`, `src/project/types.ts`, `src/ui/App.tsx`, `src/ui/SettingsPanel.tsx`, `src/ui/Waveform.tsx`, `README.md`, and `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser check with a temporary local stereo WAV containing separate left-only and right-only speech intervals
+- Test results:
+  - `npm test`: passed — 12 test files, 90 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser check: both waveform lanes rendered with L above R; combined analysis showed 50.0% voice activity and left/right modes each showed 25.0%. Switching sources updated generated statistics while preserving the block partition. The selected source remained `right` after reload and audio reload.
+- Known issues:
+  - No Stage 15 issues identified.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Await the next user-specified implementation stage.
 
 ## Last completed work
 

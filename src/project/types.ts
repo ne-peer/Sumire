@@ -1,13 +1,15 @@
 import type { Block } from "../blocks/types";
 
+/** Legacy persisted/project value accepted only during settings migration. */
 export type MainChannelMode = "auto" | "left" | "right";
+export type AnalysisSource = "combined" | "left" | "right";
 
 /**
  * Configurable generator thresholds and output settings.
  * All numeric thresholds are editable via text/number inputs in the UI.
  */
 export interface GeneratorSettings {
-  mainChannel: MainChannelMode;
+  analysisSource: AnalysisSource;
   /** Silence threshold in dB, or null for automatic track-relative estimation. */
   silenceThresholdDb: number | null;
   silenceStopDurationSec: number;
@@ -27,7 +29,7 @@ export interface GeneratorSettings {
 }
 
 export const DEFAULT_SETTINGS: GeneratorSettings = {
-  mainChannel: "auto",
+  analysisSource: "combined",
   silenceThresholdDb: null,
   silenceStopDurationSec: 1.0,
   gapHangoverSec: 1.0,
@@ -56,8 +58,14 @@ export function validateGeneratorSettings(
 
   const value = settings as Record<string, unknown>;
 
-  if (!["auto", "left", "right"].includes(String(value.mainChannel))) {
-    warnings.push("主チャンネルは auto / left / right のいずれかで指定してください。");
+  if (!["combined", "left", "right"].includes(String(value.analysisSource))) {
+    warnings.push("解析ソースは combined / left / right のいずれかで指定してください。");
+  }
+  if (
+    value.mainChannel !== undefined &&
+    !["auto", "left", "right"].includes(String(value.mainChannel))
+  ) {
+    warnings.push("旧形式の主チャンネルは auto / left / right のいずれかで指定してください。");
   }
   if (typeof value.outputSuffix !== "string") {
     warnings.push("出力サフィックスは文字列で指定してください。");
@@ -220,20 +228,42 @@ export interface ProjectData {
   settings: GeneratorSettings;
 }
 
+function isValidGeneratorSettings(
+  settings: Record<string, unknown>,
+): settings is Record<string, unknown> & GeneratorSettings {
+  return validateGeneratorSettings(settings).length === 0;
+}
+
 export function normalizeGeneratorSettings(
   settings: unknown,
 ): GeneratorSettings | null {
   if (typeof settings !== "object" || settings === null || Array.isArray(settings)) {
     return null;
   }
-  const normalized = {
-    ...(settings as Record<string, unknown>),
+  const value = settings as Record<string, unknown>;
+  const legacyMainChannel = value.mainChannel;
+  if (
+    legacyMainChannel !== undefined &&
+    !["auto", "left", "right"].includes(String(legacyMainChannel))
+  ) {
+    return null;
+  }
+  const analysisSource =
+    value.analysisSource ??
+    (legacyMainChannel === "auto" ? "combined" : legacyMainChannel);
+  const normalized: Record<string, unknown> = {
+    ...value,
+    analysisSource,
     motionSeed:
-      (settings as Record<string, unknown>).motionSeed === undefined
+      value.motionSeed === undefined
         ? DEFAULT_SETTINGS.motionSeed
-        : (settings as Record<string, unknown>).motionSeed,
-  } as unknown as GeneratorSettings;
-  return validateGeneratorSettings(normalized).length === 0 ? normalized : null;
+        : value.motionSeed,
+  };
+  delete normalized.mainChannel;
+  if (!isValidGeneratorSettings(normalized)) {
+    return null;
+  }
+  return normalized;
 }
 
 export function parsePersistedGeneratorSettings(

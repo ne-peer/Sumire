@@ -29,8 +29,7 @@ function makeAnalysis(durationSec: number): AudioAnalysisResult {
     sampleRate: 1000,
     channelCount: 1,
     decoder: "wav-chunked",
-    mainChannelMode: "auto",
-    selectedMainChannel: "left",
+    analysisSource: "combined",
     leftSummary: { rmsMean: 0, activeRatio: 0, energyScore: 0 },
     rightSummary: { rmsMean: 0, activeRatio: 0, energyScore: 0 },
     noiseFloorDb: -100,
@@ -62,13 +61,13 @@ describe("prepareCsvExport", () => {
       blocks: createDefaultBlocks(5),
       settings: {
         ...DEFAULT_SETTINGS,
-        mainChannel: "sideways" as never,
+        analysisSource: "sideways" as never,
         outputSuffix: 123 as never,
       },
     });
 
     expect(result.csvText).toBeNull();
-    expect(result.errors.join("\n")).toContain("主チャンネル");
+    expect(result.errors.join("\n")).toContain("解析ソース");
     expect(result.errors.join("\n")).toContain("出力サフィックス");
   });
 });

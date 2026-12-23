@@ -32,6 +32,7 @@ interface WaveformProps {
   frameTrace: readonly MotionFrameTrace[];
   blocks: readonly Block[];
   durationSec: number;
+  channelCount: number;
   selection: TimeRange | null;
   onSelectionChange: (range: TimeRange | null) => void;
   playheadTime: number;
@@ -46,10 +47,12 @@ interface WaveformProps {
   referenceConverted: boolean;
 }
 
-const CANVAS_HEIGHT = 180;
+const CANVAS_HEIGHT = 240;
 const BLOCK_LABEL_HEIGHT = 28;
 const MIN_MAIN_WIDTH = 200;
 const SPEED_MAX = 90;
+const SPEED_PLOT_TOP = 164;
+const SPEED_PLOT_BOTTOM = CANVAS_HEIGHT - 12;
 
 function rgbaFromHex(hex: string, alpha: number): string {
   const value = Number.parseInt(hex.slice(1), 16);
@@ -85,6 +88,7 @@ function OverviewMap({
   frames,
   blocks,
   durationSec,
+  channelCount,
   playheadTime,
   viewport,
   onViewportChange,
@@ -93,6 +97,7 @@ function OverviewMap({
   frames: readonly AudioFrame[];
   blocks: readonly Block[];
   durationSec: number;
+  channelCount: number;
   playheadTime: number;
   viewport: ViewportRange;
   onViewportChange: (next: ViewportRange) => void;
@@ -141,7 +146,12 @@ function OverviewMap({
         0,
         Math.min(width - 1, Math.floor((frame.timeSec / durationSec) * width)),
       );
-      peaks[x] = Math.max(peaks[x], frame.peak);
+      peaks[x] = Math.max(
+        peaks[x],
+        channelCount >= 2
+          ? Math.max(frame.leftPeak, frame.rightPeak)
+          : frame.leftPeak,
+      );
     }
     ctx.fillStyle = isDark ? "rgba(120, 165, 220, 0.6)" : "rgba(47, 93, 143, 0.55)";
     const midY = height / 2;
@@ -149,7 +159,7 @@ function OverviewMap({
       const barHeight = peaks[x] * (midY - 4);
       if (barHeight > 0.5) ctx.fillRect(x, midY - barHeight, 1, barHeight * 2);
     }
-  }, [durationSec, frames, width]);
+  }, [channelCount, durationSec, frames, width]);
 
   useEffect(() => {
     const element = containerRef.current;
@@ -329,6 +339,7 @@ export function Waveform({
   frameTrace,
   blocks,
   durationSec,
+  channelCount,
   selection,
   onSelectionChange,
   playheadTime,
@@ -466,16 +477,33 @@ export function Waveform({
       ctx.fill();
     }
 
-    const midY = (bandTop + CANVAS_HEIGHT - 5) / 2;
+    const waveformTop = BLOCK_LABEL_HEIGHT + 4;
+    const waveformBottom = SPEED_PLOT_TOP - 8;
+    const laneCount = channelCount >= 2 ? 2 : 1;
+    const laneHeight = (waveformBottom - waveformTop) / laneCount;
+    const laneCenters = Array.from(
+      { length: laneCount },
+      (_, index) => waveformTop + laneHeight * (index + 0.5),
+    );
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(0, midY);
-    ctx.lineTo(width, midY);
-    ctx.stroke();
+    for (const centerY of laneCenters) {
+      ctx.beginPath();
+      ctx.moveTo(0, centerY);
+      ctx.lineTo(width, centerY);
+      ctx.stroke();
+    }
+    if (laneCount === 2) {
+      ctx.beginPath();
+      ctx.moveTo(0, waveformTop + laneHeight);
+      ctx.lineTo(width, waveformTop + laneHeight);
+      ctx.stroke();
+    }
 
-    const maxPeak = new Float32Array(width);
-    const maxRms = new Float32Array(width);
+    const leftPeakByColumn = new Float32Array(width);
+    const leftRmsByColumn = new Float32Array(width);
+    const rightPeakByColumn = new Float32Array(width);
+    const rightRmsByColumn = new Float32Array(width);
     const hasVoice = new Uint8Array(width);
     for (const frame of frames) {
       if (frame.timeSec < viewport.startSec || frame.timeSec > viewport.endSec) {
@@ -485,26 +513,68 @@ export function Waveform({
         0,
         Math.min(width - 1, Math.floor(xForTime(frame.timeSec))),
       );
-      maxPeak[x] = Math.max(maxPeak[x], frame.peak);
-      maxRms[x] = Math.max(maxRms[x], frame.mainRms);
+      leftPeakByColumn[x] = Math.max(leftPeakByColumn[x], frame.leftPeak);
+      leftRmsByColumn[x] = Math.max(leftRmsByColumn[x], frame.leftRms);
+      rightPeakByColumn[x] = Math.max(rightPeakByColumn[x], frame.rightPeak);
+      rightRmsByColumn[x] = Math.max(rightRmsByColumn[x], frame.rightRms);
       if (frame.voiceActive) hasVoice[x] = 1;
     }
 
-    ctx.fillStyle = vadColor;
-    for (let x = 0; x < width; x += 1) {
-      if (hasVoice[x]) ctx.fillRect(x, CANVAS_HEIGHT - 5, 1, 5);
+    const drawWaveformLane = (
+      peakByColumn: Float32Array,
+      rmsByColumn: Float32Array,
+      centerY: number,
+      halfHeight: number,
+    ) => {
+      ctx.fillStyle = peakColor;
+      for (let x = 0; x < width; x += 1) {
+        const height = Math.max(0, Math.min(1, peakByColumn[x])) * halfHeight;
+        if (height > 0.5) ctx.fillRect(x, centerY - height, 1, height * 2);
+      }
+      ctx.fillStyle = rmsColor;
+      for (let x = 0; x < width; x += 1) {
+        const height = Math.max(0, Math.min(1, rmsByColumn[x])) * halfHeight;
+        if (height > 0.5) ctx.fillRect(x, centerY - height, 1, height * 2);
+      }
+    };
+
+    const laneHalfHeight = laneHeight * 0.42;
+    drawWaveformLane(
+      leftPeakByColumn,
+      leftRmsByColumn,
+      laneCenters[0],
+      laneHalfHeight,
+    );
+    if (laneCount === 2) {
+      drawWaveformLane(
+        rightPeakByColumn,
+        rightRmsByColumn,
+        laneCenters[1],
+        laneHalfHeight,
+      );
+    }
+    ctx.fillStyle = isDark ? "#94a3b8" : "#64748b";
+    ctx.font = "10px system-ui, sans-serif";
+    ctx.textAlign = "left";
+    ctx.fillText("L", 5, waveformTop + 11);
+    if (laneCount === 2) {
+      ctx.fillText("R", 5, waveformTop + laneHeight + 11);
     }
 
-    ctx.fillStyle = peakColor;
-    for (let x = 0; x < width; x += 1) {
-      const height = Math.max(0, Math.min(1, maxPeak[x])) * (midY - bandTop - 8);
-      if (height > 0.5) ctx.fillRect(x, midY - height, 1, height * 2);
-    }
-    ctx.fillStyle = rmsColor;
-    for (let x = 0; x < width; x += 1) {
-      const height = Math.max(0, Math.min(1, maxRms[x])) * (midY - bandTop - 8);
-      if (height > 0.5) ctx.fillRect(x, midY - height, 1, height * 2);
-    }
+    ctx.strokeStyle = gridColor;
+    ctx.beginPath();
+    ctx.moveTo(0, SPEED_PLOT_TOP);
+    ctx.lineTo(width, SPEED_PLOT_TOP);
+    ctx.moveTo(0, SPEED_PLOT_BOTTOM);
+    ctx.lineTo(width, SPEED_PLOT_BOTTOM);
+    ctx.moveTo(0, (SPEED_PLOT_TOP + SPEED_PLOT_BOTTOM) / 2);
+    ctx.lineTo(width, (SPEED_PLOT_TOP + SPEED_PLOT_BOTTOM) / 2);
+    ctx.stroke();
+
+    const speedY = (speed: number, maxSpeed: number) =>
+      SPEED_PLOT_BOTTOM -
+      Math.max(0, Math.min(1, speed / maxSpeed)) *
+        (SPEED_PLOT_BOTTOM - SPEED_PLOT_TOP);
 
     if (
       referenceEvents?.length &&
@@ -540,11 +610,7 @@ export function Waveform({
       let started = false;
       for (let x = 0; x < width; x += 1) {
         if (!referenceHasData[x]) continue;
-        const y =
-          CANVAS_HEIGHT -
-          8 -
-          (Math.max(0, Math.min(1, referencePerCol[x] / 100)) *
-            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
+        const y = speedY(referencePerCol[x], 100);
         if (!started) {
           ctx.moveTo(x, y);
           started = true;
@@ -588,11 +654,7 @@ export function Waveform({
       let startedUpper = false;
       for (let x = 0; x < width; x += 1) {
         if (!colHasData[x]) continue;
-        const y =
-          CANVAS_HEIGHT -
-          8 -
-          (Math.max(0, Math.min(1, maxSpeedPerCol[x] / SPEED_MAX)) *
-            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
+        const y = speedY(maxSpeedPerCol[x], SPEED_MAX);
         if (!startedUpper) {
           ctx.moveTo(x, y);
           startedUpper = true;
@@ -602,12 +664,7 @@ export function Waveform({
       }
       for (let x = width - 1; x >= 0; x -= 1) {
         if (!colHasData[x]) continue;
-        const y =
-          CANVAS_HEIGHT -
-          8 -
-          (Math.max(0, Math.min(1, minSpeedPerCol[x] / SPEED_MAX)) *
-            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
-        ctx.lineTo(x, y);
+        ctx.lineTo(x, speedY(minSpeedPerCol[x], SPEED_MAX));
       }
       ctx.closePath();
       ctx.fill();
@@ -618,11 +675,7 @@ export function Waveform({
       let started = false;
       for (let x = 0; x < width; x += 1) {
         if (!colHasData[x]) continue;
-        const y =
-          CANVAS_HEIGHT -
-          8 -
-          (Math.max(0, Math.min(1, maxSpeedPerCol[x] / SPEED_MAX)) *
-            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
+        const y = speedY(maxSpeedPerCol[x], SPEED_MAX);
         if (!started) {
           ctx.moveTo(x, y);
           started = true;
@@ -631,6 +684,11 @@ export function Waveform({
         }
       }
       ctx.stroke();
+    }
+
+    ctx.fillStyle = vadColor;
+    for (let x = 0; x < width; x += 1) {
+      if (hasVoice[x]) ctx.fillRect(x, CANVAS_HEIGHT - 5, 1, 5);
     }
 
     if (selection && selection.endSec > selection.startSec) {
@@ -659,6 +717,7 @@ export function Waveform({
     }
   }, [
     blocks,
+    channelCount,
     durationSec,
     frameTrace,
     frames,
@@ -721,6 +780,7 @@ export function Waveform({
           frames={frames}
           blocks={blocks}
           durationSec={durationSec}
+          channelCount={channelCount}
           playheadTime={playheadTime}
           viewport={viewport}
           onViewportChange={setViewport}
@@ -731,7 +791,11 @@ export function Waveform({
         />
       )}
       <div className="waveform-legend">
-        <span>波形（薄: Peak / 濃: RMS）</span>
+        <span>
+          {channelCount >= 2
+            ? "ステレオ波形（上: L / 下: R、薄: Peak / 濃: RMS）"
+            : "波形（薄: Peak / 濃: RMS）"}
+        </span>
         {referenceStyle.generated && (
           <span className="legend-item legend-item--speed">生成スピード (0–90)</span>
         )}

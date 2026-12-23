@@ -7,6 +7,44 @@ import {
 } from "./types";
 import { parseProjectJson, serializeProject } from "./serializeProject";
 import { createDefaultBlocks } from "../blocks/defaultBlocks";
+import { analyzeAudioFrames } from "../audio/analyze";
+import type { RawAudioAnalysis } from "../audio/types";
+import { generateMotion } from "../motion/renderMotion";
+import { lookupMotionState } from "../motion/playback";
+import { prepareCsvExport } from "../csv/exportMotion";
+
+function legacySettings(mainChannel: "auto" | "left" | "right") {
+  const settings: Record<string, unknown> = {
+    ...DEFAULT_SETTINGS,
+    mainChannel,
+  };
+  delete settings.analysisSource;
+  delete settings.motionSeed;
+  return settings;
+}
+
+function makeAlternatingStereoAnalysis(): RawAudioAnalysis {
+  return {
+    fileName: "alternating-stereo.wav",
+    durationSec: 8,
+    sampleRate: 1000,
+    channelCount: 2,
+    decoder: "wav-chunked",
+    frames: Array.from({ length: 80 }, (_, index) => {
+      const timeSec = index / 10;
+      const leftActive = timeSec >= 1 && timeSec < 3;
+      const rightActive = timeSec >= 5 && timeSec < 7;
+      return {
+        index,
+        timeSec,
+        leftRms: leftActive ? 0.2 : 0.001,
+        rightRms: rightActive ? 0.2 : 0.001,
+        leftPeak: leftActive ? 0.3 : 0.002,
+        rightPeak: rightActive ? 0.3 : 0.002,
+      };
+    }),
+  };
+}
 
 describe("generator settings validation", () => {
   it("accepts the default settings", () => {
@@ -64,15 +102,31 @@ describe("generator settings validation", () => {
       expect(parsed.project?.settings.motionSeed).toBe(1);
     });
 
-    it("rejects invalid mainChannel and outputSuffix in project settings", () => {
+    it.each([
+      ["auto", "combined"],
+      ["left", "left"],
+      ["right", "right"],
+    ] as const)("migrates legacy %s channel projects to %s analysis", (mainChannel, expected) => {
+      const parsed = parseProjectJson(JSON.stringify({
+        version: 1,
+        audio: { fileName: "legacy.wav", durationSec: 100 },
+        blocks: createDefaultBlocks(100),
+        settings: legacySettings(mainChannel),
+      }));
+      expect(parsed.errors).toEqual([]);
+      expect(parsed.project?.settings.analysisSource).toBe(expected);
+      expect(parsed.project?.settings.motionSeed).toBe(1);
+    });
+
+    it("rejects invalid analysis source and output suffix in project settings", () => {
       const invalidMain = parseProjectJson(JSON.stringify({
         version: 1,
         audio: { fileName: "x.wav", durationSec: 100 },
         blocks: createDefaultBlocks(100),
-        settings: { ...DEFAULT_SETTINGS, mainChannel: "sideways" },
+        settings: { ...DEFAULT_SETTINGS, analysisSource: "sideways" },
       }));
       expect(invalidMain.project).toBeNull();
-      expect(invalidMain.errors.join("\n")).toContain("主チャンネル");
+      expect(invalidMain.errors.join("\n")).toContain("解析ソース");
 
       const invalidSuffix = parseProjectJson(JSON.stringify({
         version: 1,
@@ -82,6 +136,20 @@ describe("generator settings validation", () => {
       }));
       expect(invalidSuffix.project).toBeNull();
       expect(invalidSuffix.errors.join("\n")).toContain("出力サフィックス");
+    });
+
+    it("rejects invalid legacy channel values instead of migrating them", () => {
+      const parsed = parseProjectJson(JSON.stringify({
+        version: 1,
+        audio: { fileName: "x.wav", durationSec: 100 },
+        blocks: createDefaultBlocks(100),
+        settings: {
+          ...legacySettings("auto"),
+          mainChannel: "surround",
+        },
+      }));
+      expect(parsed.project).toBeNull();
+      expect(parsed.errors.join("\n")).toContain("主チャンネル");
     });
   });
 
@@ -125,11 +193,109 @@ describe("persisted settings validation", () => {
     ).toEqual(DEFAULT_SETTINGS);
   });
 
-  it("rejects invalid mainChannel and outputSuffix", () => {
+  describe("analysis source end-to-end", () => {
+    it("uses persisted and project sources for analysis, motion, simulation, statistics, and CSV", () => {
+      const rawAudio = makeAlternatingStereoAnalysis();
+      const blocks = createDefaultBlocks(rawAudio.durationSec);
+      const results = new Map<string, {
+        analysis: ReturnType<typeof analyzeAudioFrames>;
+        motion: ReturnType<typeof generateMotion>;
+        csvText: string;
+      }>();
+
+      for (const analysisSource of ["combined", "left", "right"] as const) {
+        const sourceSettings = {
+          ...DEFAULT_SETTINGS,
+          analysisSource,
+          gapHangoverSec: 0,
+          silenceStopDurationSec: 0.5,
+        };
+        const persistedSettings = parsePersistedGeneratorSettings(
+          JSON.stringify(sourceSettings),
+        );
+        expect(persistedSettings?.analysisSource).toBe(analysisSource);
+        if (!persistedSettings) throw new Error("Valid persisted settings were rejected.");
+
+        const parsedProject = parseProjectJson(JSON.stringify({
+          version: 1,
+          audio: { fileName: rawAudio.fileName, durationSec: rawAudio.durationSec },
+          blocks,
+          settings: sourceSettings,
+        }));
+        expect(parsedProject.errors).toEqual([]);
+        if (!parsedProject.project) throw new Error("Valid project settings were rejected.");
+        expect(parsedProject.project.settings.analysisSource).toBe(analysisSource);
+
+        const persistedAnalysis = analyzeAudioFrames(rawAudio, persistedSettings);
+        const projectAnalysis = analyzeAudioFrames(
+          rawAudio,
+          parsedProject.project.settings,
+        );
+        expect(persistedAnalysis.analysisSource).toBe(analysisSource);
+        expect(projectAnalysis.frames).toEqual(persistedAnalysis.frames);
+
+        const motion = generateMotion({
+          frames: projectAnalysis.frames,
+          blocks: parsedProject.project.blocks,
+          settings: parsedProject.project.settings,
+          durationSec: rawAudio.durationSec,
+        });
+        const exportResult = prepareCsvExport({
+          analysis: persistedAnalysis,
+          blocks,
+          settings: persistedSettings,
+        });
+        expect(exportResult.errors).toEqual([]);
+        expect(exportResult.csvText).not.toBeNull();
+        results.set(analysisSource, {
+          analysis: projectAnalysis,
+          motion,
+          csvText: exportResult.csvText ?? "",
+        });
+      }
+
+      const combined = results.get("combined")!;
+      const left = results.get("left")!;
+      const right = results.get("right")!;
+      const leftSpeechFrame = 15;
+      const rightSpeechFrame = 55;
+
+      expect(combined.analysis.frames[leftSpeechFrame].voiceActive).toBe(true);
+      expect(combined.analysis.frames[rightSpeechFrame].voiceActive).toBe(true);
+      expect(left.analysis.frames[leftSpeechFrame].voiceActive).toBe(true);
+      expect(left.analysis.frames[rightSpeechFrame].voiceActive).toBe(false);
+      expect(right.analysis.frames[leftSpeechFrame].voiceActive).toBe(false);
+      expect(right.analysis.frames[rightSpeechFrame].voiceActive).toBe(true);
+
+      expect(combined.motion.frameTrace[leftSpeechFrame].renderedSpeed).toBeGreaterThan(0);
+      expect(combined.motion.frameTrace[rightSpeechFrame].renderedSpeed).toBeGreaterThan(0);
+      expect(left.motion.frameTrace[rightSpeechFrame].renderedSpeed).toBe(0);
+      expect(right.motion.frameTrace[leftSpeechFrame].renderedSpeed).toBe(0);
+      expect(combined.motion.stats.activeRatio).toBeGreaterThan(
+        left.motion.stats.activeRatio,
+      );
+      expect(combined.motion.stats.activeRatio).toBeGreaterThan(
+        right.motion.stats.activeRatio,
+      );
+      expect(
+        lookupMotionState(left.motion.frameTrace, blocks, 5.5).isStopped,
+      ).toBe(true);
+      expect(
+        lookupMotionState(right.motion.frameTrace, blocks, 1.5).isStopped,
+      ).toBe(true);
+      expect(new Set([
+        combined.csvText,
+        left.csvText,
+        right.csvText,
+      ]).size).toBe(3);
+    });
+  });
+
+  it("rejects invalid analysis source and output suffix", () => {
     expect(
       parsePersistedGeneratorSettings(JSON.stringify({
         ...DEFAULT_SETTINGS,
-        mainChannel: "sideways",
+        analysisSource: "sideways",
       })),
     ).toBeNull();
 
@@ -154,6 +320,18 @@ describe("persisted settings validation", () => {
     expect(parsed?.motionSeed).toBe(1);
   });
 
+  it.each([
+    ["auto", "combined"],
+    ["left", "left"],
+    ["right", "right"],
+  ] as const)("migrates legacy persisted %s channel to %s analysis", (mainChannel, expected) => {
+    const parsed = parsePersistedGeneratorSettings(
+      JSON.stringify(legacySettings(mainChannel)),
+    );
+    expect(parsed?.analysisSource).toBe(expected);
+    expect(parsed?.motionSeed).toBe(1);
+  });
+
   it("rejects invalid motion seeds", () => {
     expect(parsePersistedGeneratorSettings(JSON.stringify({
       ...DEFAULT_SETTINGS,
@@ -162,6 +340,13 @@ describe("persisted settings validation", () => {
     expect(parsePersistedGeneratorSettings(JSON.stringify({
       ...DEFAULT_SETTINGS,
       motionSeed: 4294967296,
+    }))).toBeNull();
+  });
+
+  it("rejects invalid legacy persisted channel values", () => {
+    expect(parsePersistedGeneratorSettings(JSON.stringify({
+      ...legacySettings("auto"),
+      mainChannel: "surround",
     }))).toBeNull();
   });
 });

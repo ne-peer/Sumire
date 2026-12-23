@@ -1,7 +1,7 @@
 import {
   validateGeneratorSettings,
+  type AnalysisSource,
   type GeneratorSettings,
-  type MainChannelMode,
 } from "../project/types";
 import { rerollSeed } from "../motion/seededRandom";
 import { useEffect, useRef, useState } from "react";
@@ -79,21 +79,21 @@ export function SettingsPanel({ settings, onChange }: SettingsPanelProps) {
 
       <div className="settings-grid">
         <label className="setting-field">
-          <span>主チャンネル</span>
+          <span>解析ソース</span>
           <select
-            value={settings.mainChannel}
+            value={settings.analysisSource}
             onChange={(e) =>
               onChange({
                 ...settings,
-                mainChannel: e.target.value as MainChannelMode,
+                analysisSource: e.target.value as AnalysisSource,
               })
             }
           >
-            <option value="auto">auto（自動選択）</option>
-            <option value="left">left（左）</option>
-            <option value="right">right（右）</option>
+            <option value="combined">合成値（左右両方）</option>
+            <option value="left">左のみ</option>
+            <option value="right">右のみ</option>
           </select>
-          <small>ステレオで左右別セリフ時に固定する主ch</small>
+          <small>自動生成の解析に使用。波形表示と再生には影響しません</small>
         </label>
 
         <label className="setting-field">

@@ -695,3 +695,11 @@ After using the Stage 10 simulator, the owner confirmed playback and simulation 
 4. During playback, viewport follows when playhead leaves it; manual viewport interaction temporarily pauses follow under a simple documented rule.
 5. Separate block lane is removed. Blocks are rounded colored regions integrated into the waveform area, with label space above waveform and `#<number> <type>` at upper left. The playhead block label is larger.
 6. Read-only reference CSV hides generated orange solid curve and shows reference as pink solid. After conversion, generated is orange solid and reference is pink dashed.
+
+
+## 23. Stereo display and analysis source (2026-12-24)
+
+1. Main waveform shows left and right channels in two stacked lanes regardless of analysis source. Overview may use a combined either-channel envelope.
+2. Automatic generation analysis source is selectable: combined left+right (default), left only, or right only.
+3. Combined voice activity is the union of channels; combined loudness/excitement must not cancel one-sided speech. Left-only/right-only restrict analysis to that channel.
+4. Changing source recomputes analysis and motion without resetting blocks/viewport/playhead/reference. Selection persists in settings/project; legacy auto migrates to combined and legacy left/right are preserved.

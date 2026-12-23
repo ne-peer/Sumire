@@ -1,4 +1,8 @@
-import type { GeneratorSettings, MainChannelMode } from "../project/types";
+import type {
+  AnalysisSource,
+  GeneratorSettings,
+  MainChannelMode,
+} from "../project/types";
 import { computeExcitementScores } from "./excitement";
 import type {
   AudioAnalysisResult,
@@ -78,25 +82,47 @@ export function analyzeAudioFrames(
   settings: Partial<
     Pick<
       GeneratorSettings,
-      "mainChannel" | "silenceThresholdDb" | "gapHangoverSec"
+      "analysisSource" | "silenceThresholdDb" | "gapHangoverSec"
     >
-  > = {},
+  > & { mainChannel?: MainChannelMode } = {},
 ): AudioAnalysisResult {
-  const mainChannelMode: MainChannelMode = settings.mainChannel ?? "auto";
-  const { selected, leftSummary, rightSummary } = selectMainChannel(
+  const legacyMainChannel = settings.mainChannel ?? "auto";
+  const analysisSource: AnalysisSource =
+    settings.analysisSource ??
+    (legacyMainChannel === "auto" ? "combined" : legacyMainChannel);
+  const { leftSummary, rightSummary } = selectMainChannel(
     raw.frames,
     raw.channelCount,
-    mainChannelMode,
+    analysisSource === "combined" ? "auto" : analysisSource,
   );
 
-  const mainRmsValues = raw.frames.map((f) =>
-    selected === "left" ? f.leftRms : f.rightRms,
-  );
+  const leftRmsValues = raw.frames.map((frame) => frame.leftRms);
+  const rightRmsValues = raw.frames.map((frame) => frame.rightRms);
+  const mainRmsValues = raw.frames.map((frame) => {
+    if (analysisSource === "left") return frame.leftRms;
+    if (analysisSource === "right") return frame.rightRms;
+    return Math.max(frame.leftRms, frame.rightRms);
+  });
 
-  const vad = detectVoiceActivity(mainRmsValues, {
+  const vadOptions = {
     silenceThresholdDb: settings.silenceThresholdDb ?? null,
     gapHangoverSec: settings.gapHangoverSec ?? 1.0,
-  });
+  };
+  const vad = detectVoiceActivity(mainRmsValues, vadOptions);
+  const leftVad =
+    analysisSource === "combined"
+      ? detectVoiceActivity(leftRmsValues, vadOptions)
+      : null;
+  const rightVad =
+    analysisSource === "combined" && raw.channelCount >= 2
+      ? detectVoiceActivity(rightRmsValues, vadOptions)
+      : null;
+  const voiceActive = vad.voiceActive.map(
+    (active, index) =>
+      active ||
+      Boolean(leftVad?.voiceActive[index]) ||
+      Boolean(rightVad?.voiceActive[index]),
+  );
 
   const peakDb = Math.max(vad.noiseFloorDb + 6, percentile(vad.dbValues, 0.95));
   const dbSpan = Math.max(6, peakDb - vad.noiseFloorDb);
@@ -104,24 +130,26 @@ export function analyzeAudioFrames(
   const relativeLoudness = vad.dbValues.map((db) =>
     Math.max(0, Math.min(1, (db - vad.noiseFloorDb) / dbSpan)),
   );
-  const speechContinuity = computeSpeechContinuity(vad.voiceActive);
-
-  const leftRms = raw.frames.map((f) => f.leftRms);
-  const rightRms = raw.frames.map((f) => f.rightRms);
+  const speechContinuity = computeSpeechContinuity(voiceActive);
 
   const excitement = computeExcitementScores({
     relativeLoudness,
     speechContinuity,
-    voiceActive: vad.voiceActive,
-    leftRms,
-    rightRms,
+    voiceActive,
+    leftRms: leftRmsValues,
+    rightRms: rightRmsValues,
     channelCount: raw.channelCount,
+    analysisSource,
   });
 
   const frames: AudioFrame[] = raw.frames.map((rawFrame, i) => {
     const mainRms = mainRmsValues[i];
     const peak =
-      selected === "left" ? rawFrame.leftPeak : rawFrame.rightPeak;
+      analysisSource === "left"
+        ? rawFrame.leftPeak
+        : analysisSource === "right"
+          ? rawFrame.rightPeak
+          : Math.max(rawFrame.leftPeak, rawFrame.rightPeak);
     return {
       index: rawFrame.index,
       timeSec: rawFrame.timeSec,
@@ -132,7 +160,7 @@ export function analyzeAudioFrames(
       rightPeak: rawFrame.rightPeak,
       peak,
       db: rmsToDb(mainRms),
-      voiceActive: vad.voiceActive[i],
+      voiceActive: voiceActive[i],
       relativeLoudness: relativeLoudness[i],
       speechContinuity: speechContinuity[i],
       excitement: excitement[i],
@@ -157,8 +185,7 @@ export function analyzeAudioFrames(
     sampleRate: raw.sampleRate,
     channelCount: raw.channelCount,
     decoder: raw.decoder,
-    mainChannelMode,
-    selectedMainChannel: selected,
+    analysisSource,
     leftSummary,
     rightSummary,
     noiseFloorDb: vad.noiseFloorDb,
