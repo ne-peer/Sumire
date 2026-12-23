@@ -41,6 +41,96 @@ body {
   font-size: 0.95rem;
 }
 
+.app-main {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+.drop-zone {
+  background: #ffffff;
+  border: 2px dashed #b9c4d2;
+  border-radius: 10px;
+  padding: 1.5rem;
+  transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.drop-zone--active {
+  border-color: #3b6ea5;
+  background: #eef4fc;
+}
+
+.drop-zone__title {
+  margin: 0 0 0.35rem;
+  font-weight: 600;
+}
+
+.drop-zone__hint {
+  margin: 0 0 1rem;
+  font-size: 0.9rem;
+  color: #526071;
+}
+
+.drop-zone__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 1rem;
+}
+
+.primary-button {
+  appearance: none;
+  border: 1px solid #2f5d8f;
+  background: #3b6ea5;
+  color: #ffffff;
+  border-radius: 6px;
+  padding: 0.5rem 1rem;
+  font-size: 0.95rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.primary-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.channel-select {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.95rem;
+}
+
+.channel-select select {
+  padding: 0.35rem 0.5rem;
+  border-radius: 6px;
+  border: 1px solid #b9c4d2;
+  font-size: 0.9rem;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.status-text {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  color: #2f5d8f;
+}
+
+.error-text {
+  margin: 0.75rem 0 0;
+  font-size: 0.9rem;
+  color: #b42318;
+  font-weight: 600;
+}
+
 .placeholder-card {
   background: #ffffff;
   border: 1px solid #d5dbe3;
@@ -49,17 +139,29 @@ body {
 }
 
 .placeholder-card h2 {
-  margin: 0 0 0.75rem;
+  margin: 0 0 1rem;
   font-size: 1.15rem;
 }
 
-.placeholder-card p {
-  margin: 0 0 0.75rem;
-  color: #3a4554;
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 0.85rem 1.25rem;
+  margin: 0;
+}
+
+.summary-grid dt {
+  font-size: 0.8rem;
+  color: #526071;
+}
+
+.summary-grid dd {
+  margin: 0.15rem 0 0;
+  font-weight: 600;
+  word-break: break-word;
 }
 
 .stage-note {
-  margin-top: 1rem;
   padding: 0.75rem 1rem;
   background: #eef3f9;
   border-left: 4px solid #3b6ea5;
@@ -78,17 +180,35 @@ body {
     border-bottom-color: #2c3543;
   }
 
-  .app-subtitle {
+  .app-subtitle,
+  .drop-zone__hint,
+  .summary-grid dt {
     color: #9aa7b8;
   }
 
+  .drop-zone,
   .placeholder-card {
     background: #1d232d;
     border-color: #2c3543;
   }
 
-  .placeholder-card p {
-    color: #c5cedb;
+  .drop-zone--active {
+    border-color: #5c96d4;
+    background: #1a2736;
+  }
+
+  .channel-select select {
+    background: #14181f;
+    color: #e6ebf2;
+    border-color: #3a4659;
+  }
+
+  .status-text {
+    color: #7eb0e6;
+  }
+
+  .error-text {
+    color: #f97066;
   }
 
   .stage-note {

@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 2 complete (core domain logic)
+- Phase: Stage 3 complete (audio loading and analysis)
 - Platform: local web app
 - Repository documents: English only
-- Next task: Stage 3 in `docs/IMPLEMENTATION_PLAN.md` — audio loading and analysis
+- Next task: Stage 4 in `docs/IMPLEMENTATION_PLAN.md` — motion generation
 
 ## Current decisions
 
@@ -23,6 +23,40 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Repository documents are English only. Japanese history is maintained outside the repository by Sumire.
 
 ## Last completed work
+
+### 2026-12-23 Stage 3: Audio loading and analysis
+
+- Agent/tool: Antigravity (Gemini Hydrogen)
+- Completed:
+  - Added audio analysis types (`src/audio/types.ts`).
+  - Implemented incremental chunked WAV parser (`src/audio/wavParser.ts`): streams `Blob`/`File` in 512 KiB slices, supports PCM 8/16/24/32-bit, IEEE float 32/64-bit, and `WAVE_FORMAT_EXTENSIBLE` (PCM/float), handles arbitrary RIFF subchunks and odd-byte padding, and computes 100 ms RMS/peak frames without retaining decoded PCM in memory.
+  - Implemented audio decoder entry (`src/audio/decode.ts`): uses the chunked WAV parser for WAV files and falls back to browser Web Audio API `AudioContext.decodeAudioData` for non-WAV formats (MP3, FLAC, M4A, OGG) or non-standard WAV subformats, extracting 100 ms frames and releasing the `AudioBuffer`.
+  - Implemented voice activity detection and speech continuity (`src/audio/voiceActivity.ts`): track-relative noise floor estimation, hysteresis, hangover bridging, and manual `silenceThresholdDb` override.
+  - Implemented smoothed excitement scoring (`src/audio/excitement.ts`): combines relative loudness, speech continuity, onset rise, simultaneous stereo activity, and track progress, smoothed over a ~6s window.
+  - Implemented main-channel selection (`auto`, `left`, `right`) and full 100 ms frame analysis (`src/audio/analyze.ts`).
+  - Updated `src/ui/App.tsx` and `src/index.css` with local file picker, drag-and-drop, main-channel selector, progress/error display, and analysis summary panel.
+  - Added synthetic-WAV unit tests (`src/audio/audio.test.ts`).
+  - Did not implement full block editing GUI, waveform editing, motion generation, CSV export, or final motion tuning.
+- Files changed:
+  - Added `src/audio/types.ts`, `src/audio/wavParser.ts`, `src/audio/decode.ts`, `src/audio/voiceActivity.ts`, `src/audio/excitement.ts`, `src/audio/analyze.ts`, `src/audio/audio.test.ts`
+  - Updated `src/ui/App.tsx`, `src/index.css`
+  - Removed `src/audio/.gitkeep`
+  - Updated `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 4 test files, 30 tests (`src/appInfo.test.ts`: 1, `src/blocks/blocks.test.ts`: 12, `src/csv/csv.test.ts`: 11, `src/audio/audio.test.ts`: 6)
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Web Audio API fallback (`AudioContext.decodeAudioData`) for non-WAV formats (e.g., MP3/FLAC/M4A) decodes the full track into memory as float32 PCM before frame extraction, which may hit browser memory limits on very long compressed tracks; WAV files use incremental chunked parsing and do not retain PCM.
+  - Exact Dankelheit CSV file-association rule is not confirmed.
+  - Stimulation-load formula and threshold defaults need implementation and feedback tuning in Stage 4.
+  - Motion generation, waveform/block editing GUI, and CSV/project export are not yet implemented.
+- Decisions needing human confirmation:
+  - None for Stage 3.
+- Next recommended task:
+  - Stage 4 in `docs/IMPLEMENTATION_PLAN.md` (`feat: generate motion from audio analysis`).
 
 ### 2026-12-23 Stage 2: Core domain logic
 
@@ -164,9 +198,9 @@ Known issues:
 
 ## Next recommended task
 
-Implement only Stage 3 in `docs/IMPLEMENTATION_PLAN.md`: audio loading and analysis.
+Implement only Stage 4 in `docs/IMPLEMENTATION_PLAN.md`: motion generation.
 
-Implement local audio file picker/drag-and-drop, Web Audio API decoding, 100 ms analysis frames, left/right channel metrics, main-channel selection (`auto`, `left`, `right`), smoothed excitement score, synthetic-audio/fixture tests, and basic UI summary. Do not implement full block editing GUI or final motion generation tuning in Stage 3.
+Implement block base speed ranges, excitement-based speed modulation, speed clamping (20–90, normal 30–80), speed ramping, direction scheduling (minimum 1.0 s hold), rest scheduling using natural silence and stimulation load, stop-block enforcement, generated-motion statistics, and unit tests. Do not implement the full editing GUI or export UI in Stage 4.
 
 ## Handoff template
 
