@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 1 complete (project scaffold + dependency vulnerability fix)
+- Phase: Stage 2 complete (core domain logic)
 - Platform: local web app
 - Repository documents: English only
-- Next task: Stage 2 in `docs/IMPLEMENTATION_PLAN.md` — core domain logic
+- Next task: Stage 3 in `docs/IMPLEMENTATION_PLAN.md` — audio loading and analysis
 
 ## Current decisions
 
@@ -23,6 +23,43 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Repository documents are English only. Japanese history is maintained outside the repository by Sumire.
 
 ## Last completed work
+
+### 2026-12-23 Stage 2: Core domain logic
+
+- Agent/tool: Antigravity (Gemini Hydrogen)
+- Completed:
+  - Added shared domain types and defaults:
+    - `src/blocks/types.ts`: `BlockType`, `BlockSource`, `Block`, `BlockSuggestion` (future context-assist extension point), `BLOCK_TYPES`, `DEFAULT_BLOCK_RATIOS`.
+    - `src/motion/types.ts`: `Direction`, `MotionEvent`, `SPEED_LIMITS`, `MIN_DIRECTION_HOLD_SEC`, `MIN_DIRECTION_HOLD_100MS`.
+    - `src/project/types.ts`: `MainChannelMode`, `GeneratorSettings`, `DEFAULT_SETTINGS`, `PROJECT_VERSION`, `ProjectAudioMetadata`, `ProjectData`.
+  - Implemented default block generation (`src/blocks/defaultBlocks.ts`): 30% `stop`, 30% `normal`, 40% `finish`, handling empty/non-positive/non-finite and ultra-short durations safely.
+  - Implemented block editing operations (`src/blocks/editBlocks.ts`): `validateBlocks`, `splitBlock`, `resizeBlockBoundary`, `changeBlockType`, `mergeAdjacentBlocks`, `deleteBlock`, and `convertRangeToStop`, preserving contiguous `[0, durationSec]` invariants across all operations.
+  - Implemented UFOSA-compatible CSV serialization (`src/csv/serializeCsv.ts`): UTF-8 BOM, CRLF line endings, headerless `time,direction,speed`, duplicate state row normalization, and final stop row (`speed: 0`).
+  - Implemented CSV validation and parsing (`src/csv/validateCsv.ts`): `validateMotionEvents`, `parseCsvText`, `validateCsvText` checking BOM, CRLF, integer syntax, strictly increasing timestamps, duration bounds, direction `0 | 1`, speed `0` or `20..90`, minimum 1.0s direction hold, duplicate state rows, and final stop row.
+  - Implemented motion statistics (`src/csv/stats.ts`): `calculateMotionStats` computing block ratios, active/rest time and ratios, weighted mean/median/max speed, direction flip count, median/min direction hold, longest continuous active run, internal rest count, and CSV row count.
+  - Added unit tests (`src/blocks/blocks.test.ts`, `src/csv/csv.test.ts`) covering all domain operations and edge cases.
+  - Did not implement real audio decoding, waveform GUI, block editing GUI, or the full motion generation algorithm.
+- Files changed:
+  - Added `src/blocks/types.ts`, `src/blocks/defaultBlocks.ts`, `src/blocks/editBlocks.ts`, `src/blocks/blocks.test.ts`
+  - Added `src/motion/types.ts`
+  - Added `src/project/types.ts`
+  - Added `src/csv/serializeCsv.ts`, `src/csv/validateCsv.ts`, `src/csv/stats.ts`, `src/csv/csv.test.ts`
+  - Removed obsolete `.gitkeep` files in `src/blocks/`, `src/motion/`, `src/csv/`, `src/project/`
+  - Updated `docs/STATE.md`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 3 test files, 24 tests (`src/appInfo.test.ts`: 1, `src/blocks/blocks.test.ts`: 12, `src/csv/csv.test.ts`: 11)
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Exact Dankelheit CSV file-association rule is not confirmed.
+  - Stimulation-load formula and threshold defaults need implementation and feedback tuning in Stage 4.
+  - Audio loading/analysis, motion generation, editing GUI, and export/project persistence UI are not yet implemented.
+- Decisions needing human confirmation:
+  - None for Stage 2.
+- Next recommended task:
+  - Stage 3 in `docs/IMPLEMENTATION_PLAN.md` (`feat: add local audio analysis`).
 
 ### 2026-12-23 Dependency vulnerability fix (pre-Stage 2)
 
@@ -127,9 +164,9 @@ Known issues:
 
 ## Next recommended task
 
-Implement only Stage 2 in `docs/IMPLEMENTATION_PLAN.md`: core domain logic.
+Implement only Stage 3 in `docs/IMPLEMENTATION_PLAN.md`: audio loading and analysis.
 
-Implement shared types, default 30/30/40 blocks, block editing operations, CSV serialization/validation, motion statistics, and unit tests. Do not implement real audio decoding, waveform GUI, or the full motion generation algorithm in Stage 2.
+Implement local audio file picker/drag-and-drop, Web Audio API decoding, 100 ms analysis frames, left/right channel metrics, main-channel selection (`auto`, `left`, `right`), smoothed excitement score, synthetic-audio/fixture tests, and basic UI summary. Do not implement full block editing GUI or final motion generation tuning in Stage 3.
 
 ## Handoff template
 
