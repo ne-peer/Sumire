@@ -127,6 +127,7 @@ export function App() {
   const [pendingReferenceText, setPendingReferenceText] = useState<string | null>(null);
   const [pendingReferenceName, setPendingReferenceName] = useState("reference.csv");
   const [reference, setReference] = useState<ReferenceCsvResult | null>(null);
+  const [referenceConverted, setReferenceConverted] = useState(false);
   const [simulationSource, setSimulationSource] = useState<"generated" | "reference">("generated");
   const [exportMessage, setExportMessage] = useState<string | null>(null);
 
@@ -140,6 +141,8 @@ export function App() {
   const [playbackRate, setPlaybackRate] = useState(1);
   const [rangeLoopEnabled, setRangeLoopEnabled] = useState(false);
   const [playbackUnavailable, setPlaybackUnavailable] = useState(false);
+  const [viewportResumeKey, setViewportResumeKey] = useState(0);
+  const [audioLoadRevision, setAudioLoadRevision] = useState(0);
 
   // Debounced inputs for motion regeneration so dragging/typing stays responsive on long tracks
   const [motionInputs, setMotionInputs] = useState<{
@@ -330,6 +333,7 @@ export function App() {
       setPlaybackTime(0);
       setIsPlaying(false);
       setPlaybackUnavailable(false);
+      setAudioLoadRevision((revision) => revision + 1);
       setRawAudio(decoded);
       setBlocks(defaultBlocks);
       setSettings(nextSettings);
@@ -339,6 +343,7 @@ export function App() {
       setSelection(null);
       setPendingProject(null);
       if (referenceToRestore) setReference(referenceToRestore);
+      if (referenceToRestore) setReferenceConverted(false);
       setPendingReference(null);
       setPendingReferenceText(null);
       setExportMessage(
@@ -399,6 +404,7 @@ export function App() {
 
   const seekTo = (timeSec: number) => {
     if (!analysis) return;
+    setViewportResumeKey((key) => key + 1);
     const clamped = Math.max(0, Math.min(analysis.durationSec, timeSec));
     const media = mediaRef.current;
     if (media) media.currentTime = clamped;
@@ -463,6 +469,7 @@ export function App() {
     if (converted.length === 0) return;
     pushUndo(blocks);
     setBlocks(converted);
+    setReferenceConverted(true);
     setMotionInputs({ blocks: converted, settings });
     setSelectedBlockId(converted[0]?.id ?? null);
     setSimulationSource("generated");
@@ -592,6 +599,7 @@ export function App() {
         return;
       }
       setReference(parsed.reference);
+      setReferenceConverted(false);
       if (!analysis) {
         setPendingReference(parsed.reference);
         setPendingReferenceText(await file.text());
@@ -994,6 +1002,7 @@ export function App() {
                       className="secondary-button"
                       onClick={() => {
                         setReference(null);
+                        setReferenceConverted(false);
                         setPendingReference(null);
                         setPendingReferenceText(null);
                         setSimulationSource("generated");
@@ -1007,6 +1016,7 @@ export function App() {
               )}
 
               <Waveform
+                key={audioLoadRevision}
                 frames={analysis.frames}
                 frameTrace={motion.frameTrace}
                 blocks={blocks}
@@ -1014,19 +1024,22 @@ export function App() {
                 selection={selection}
                 onSelectionChange={setSelection}
                 playheadTime={playbackTime}
+                isPlaying={isPlaying}
+                viewportResumeKey={viewportResumeKey}
+                selectedBlockId={selectedBlockId}
+                onSelectBlock={setSelectedBlockId}
+                onPreviewBoundaryResize={handlePreviewBoundaryResize}
+                onCommitBoundaryResize={handleCommitBoundaryResize}
                 onSeek={seekTo}
                 referenceEvents={reference?.events}
+                referenceConverted={referenceConverted}
               />
 
               <BlockLane
                 blocks={blocks}
-                durationSec={analysis.durationSec}
                 selectedBlockId={selectedBlockId}
                 canUndo={pastBlocks.length > 0}
-                playheadTime={playbackTime}
                 onSelectBlock={setSelectedBlockId}
-                onPreviewBoundaryResize={handlePreviewBoundaryResize}
-                onCommitBoundaryResize={handleCommitBoundaryResize}
                 onChangeBlockType={(blockId: string, newType: BlockType) =>
                   applyBlockEdit(changeBlockType(blocks, blockId, newType))
                 }

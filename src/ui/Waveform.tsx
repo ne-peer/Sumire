@@ -4,6 +4,23 @@ import type { Block } from "../blocks/types";
 import type { MotionFrameTrace } from "../motion/renderMotion";
 import { decideWaveformPointerAction } from "../motion/playback";
 import type { MotionEvent } from "../motion/types";
+import {
+  BLOCK_COLORS,
+  BLOCK_LABELS,
+  BLOCK_SHORT_LABELS,
+  BLOCK_TEXT_COLORS,
+  formatTime,
+} from "./format";
+import {
+  centerViewportOnTime,
+  followViewport,
+  getReferenceCurveVisibility,
+  moveViewportByOverviewDelta,
+  panViewportByWheel,
+  shouldShowOverview,
+  zoomViewport,
+  type ViewportRange,
+} from "./waveformViewport";
 
 export interface TimeRange {
   startSec: number;
@@ -18,12 +35,294 @@ interface WaveformProps {
   selection: TimeRange | null;
   onSelectionChange: (range: TimeRange | null) => void;
   playheadTime: number;
+  isPlaying: boolean;
+  viewportResumeKey: number;
+  selectedBlockId: string | null;
+  onSelectBlock: (id: string) => void;
+  onPreviewBoundaryResize: (boundaryIndex: number, newTimeSec: number) => void;
+  onCommitBoundaryResize: () => void;
   onSeek: (timeSec: number) => void;
   referenceEvents?: readonly MotionEvent[];
+  referenceConverted: boolean;
 }
 
 const CANVAS_HEIGHT = 180;
+const BLOCK_LABEL_HEIGHT = 28;
+const MIN_MAIN_WIDTH = 200;
 const SPEED_MAX = 90;
+
+function rgbaFromHex(hex: string, alpha: number): string {
+  const value = Number.parseInt(hex.slice(1), 16);
+  const red = (value >> 16) & 255;
+  const green = (value >> 8) & 255;
+  const blue = value & 255;
+  return `rgba(${red}, ${green}, ${blue}, ${alpha})`;
+}
+
+function roundedRect(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  width: number,
+  height: number,
+  radius: number,
+) {
+  const r = Math.min(radius, width / 2, height / 2);
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.lineTo(x + width - r, y);
+  ctx.quadraticCurveTo(x + width, y, x + width, y + r);
+  ctx.lineTo(x + width, y + height - r);
+  ctx.quadraticCurveTo(x + width, y + height, x + width - r, y + height);
+  ctx.lineTo(x + r, y + height);
+  ctx.quadraticCurveTo(x, y + height, x, y + height - r);
+  ctx.lineTo(x, y + r);
+  ctx.quadraticCurveTo(x, y, x + r, y);
+  ctx.closePath();
+}
+
+function OverviewMap({
+  frames,
+  blocks,
+  durationSec,
+  playheadTime,
+  viewport,
+  onViewportChange,
+  onManualInteraction,
+}: {
+  frames: readonly AudioFrame[];
+  blocks: readonly Block[];
+  durationSec: number;
+  playheadTime: number;
+  viewport: ViewportRange;
+  onViewportChange: (next: ViewportRange) => void;
+  onManualInteraction: () => void;
+}) {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const dragRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startViewport: ViewportRange;
+    draggingFrame: boolean;
+    moved: boolean;
+  } | null>(null);
+  const [width, setWidth] = useState(800);
+  const height = 58;
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const updateWidth = () =>
+      setWidth(Math.max(MIN_MAIN_WIDTH, Math.floor(element.clientWidth)));
+    updateWidth();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return;
+    const dpr = Math.max(1, window.devicePixelRatio || 1);
+    canvas.width = Math.floor(width * dpr);
+    canvas.height = Math.floor(height * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const isDark =
+      window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
+    ctx.fillStyle = isDark ? "#12161d" : "#f8fafc";
+    ctx.fillRect(0, 0, width, height);
+    const peaks = new Float32Array(width);
+    for (const frame of frames) {
+      const x = Math.max(
+        0,
+        Math.min(width - 1, Math.floor((frame.timeSec / durationSec) * width)),
+      );
+      peaks[x] = Math.max(peaks[x], frame.peak);
+    }
+    ctx.fillStyle = isDark ? "rgba(120, 165, 220, 0.6)" : "rgba(47, 93, 143, 0.55)";
+    const midY = height / 2;
+    for (let x = 0; x < width; x += 1) {
+      const barHeight = peaks[x] * (midY - 4);
+      if (barHeight > 0.5) ctx.fillRect(x, midY - barHeight, 1, barHeight * 2);
+    }
+  }, [durationSec, frames, width]);
+
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const handleWheel = (event: globalThis.WheelEvent) => {
+      event.preventDefault();
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(
+        0,
+        Math.min(1, (event.clientX - rect.left) / rect.width),
+      );
+      const timeSec = ratio * durationSec;
+      const anchorRatio =
+        (timeSec - viewport.startSec) /
+        (viewport.endSec - viewport.startSec);
+      onManualInteraction();
+      onViewportChange(
+        event.shiftKey
+          ? panViewportByWheel(
+              viewport,
+              durationSec,
+              event.deltaX !== 0 ? event.deltaX : event.deltaY,
+            )
+          : zoomViewport(viewport, durationSec, event.deltaY < 0, anchorRatio),
+      );
+    };
+    element.addEventListener("wheel", handleWheel, { passive: false });
+    return () => element.removeEventListener("wheel", handleWheel);
+  }, [
+    durationSec,
+    onManualInteraction,
+    onViewportChange,
+    viewport.endSec,
+    viewport.startSec,
+  ]);
+
+  const viewportLeft = (viewport.startSec / durationSec) * 100;
+  const viewportWidth =
+    ((viewport.endSec - viewport.startSec) / durationSec) * 100;
+
+  const ratioFromClientX = (clientX: number) => {
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect || rect.width <= 0) return 0;
+    return Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
+  };
+
+  const finishDrag = (pointerId: number) => {
+    const drag = dragRef.current;
+    if (!drag || drag.pointerId !== pointerId) return null;
+    dragRef.current = null;
+    const container = containerRef.current;
+    if (container?.hasPointerCapture(pointerId)) {
+      container.releasePointerCapture(pointerId);
+    }
+    return drag;
+  };
+
+  return (
+    <div className="overview-map-wrapper">
+      <span className="overview-map__label">全体表示</span>
+      <div
+        ref={containerRef}
+        className="overview-map"
+        onPointerDown={(event) => {
+          if (!event.isPrimary || event.button !== 0 || dragRef.current) return;
+          event.preventDefault();
+          const target = event.target;
+          const draggingFrame =
+            target instanceof Element &&
+            target.closest(".overview-map__viewport") !== null;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          dragRef.current = {
+            pointerId: event.pointerId,
+            startX: event.clientX,
+            startViewport: viewport,
+            draggingFrame,
+            moved: false,
+          };
+          onManualInteraction();
+        }}
+        onPointerMove={(event) => {
+          const drag = dragRef.current;
+          if (!drag || drag.pointerId !== event.pointerId || !drag.draggingFrame) {
+            return;
+          }
+          event.preventDefault();
+          const deltaPx = event.clientX - drag.startX;
+          if (Math.abs(deltaPx) > 2) drag.moved = true;
+          if (!drag.moved) return;
+          const rect = containerRef.current?.getBoundingClientRect();
+          if (!rect || rect.width <= 0) return;
+          onViewportChange(
+            moveViewportByOverviewDelta(
+              drag.startViewport,
+              durationSec,
+              deltaPx / rect.width,
+            ),
+          );
+        }}
+        onPointerUp={(event) => {
+          const drag = finishDrag(event.pointerId);
+          if (!drag) return;
+          if (!drag.moved) {
+            onViewportChange(
+              centerViewportOnTime(
+                drag.startViewport,
+                durationSec,
+                ratioFromClientX(event.clientX) * durationSec,
+              ),
+            );
+          }
+        }}
+        onPointerCancel={(event) => {
+          finishDrag(event.pointerId);
+        }}
+        onLostPointerCapture={(event) => {
+          if (dragRef.current?.pointerId === event.pointerId) {
+            dragRef.current = null;
+          }
+        }}
+        onDragStart={(event) => {
+          event.preventDefault();
+        }}
+      >
+        <canvas ref={canvasRef} className="overview-map__canvas" />
+        <div className="overview-map__blocks" aria-hidden="true">
+          {blocks.map((block) => (
+            <span
+              key={block.id}
+              style={{
+                left: `${(block.startSec / durationSec) * 100}%`,
+                width: `${((block.endSec - block.startSec) / durationSec) * 100}%`,
+                backgroundColor: rgbaFromHex(BLOCK_COLORS[block.type], 0.3),
+              }}
+            />
+          ))}
+        </div>
+        {playheadTime >= 0 && playheadTime <= durationSec && (
+          <span
+            className="overview-map__playhead"
+            style={{ left: `${(playheadTime / durationSec) * 100}%` }}
+            aria-hidden="true"
+          />
+        )}
+        <div
+          className="overview-map__viewport"
+          role="slider"
+          tabIndex={0}
+          aria-label="波形表示範囲"
+          aria-valuemin={0}
+          aria-valuemax={durationSec}
+          aria-valuenow={viewport.startSec}
+          aria-valuetext={`${formatTime(viewport.startSec)} – ${formatTime(viewport.endSec)}`}
+          style={{ left: `${viewportLeft}%`, width: `${viewportWidth}%` }}
+          onKeyDown={(event) => {
+            if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+            event.preventDefault();
+            onManualInteraction();
+            const direction = event.key === "ArrowLeft" ? -1 : 1;
+            onViewportChange(
+              moveViewportByOverviewDelta(
+                viewport,
+                durationSec,
+                direction * viewportWidth / 100,
+              ),
+            );
+          }}
+        />
+      </div>
+    </div>
+  );
+}
 
 export function Waveform({
   frames,
@@ -33,32 +332,89 @@ export function Waveform({
   selection,
   onSelectionChange,
   playheadTime,
+  isPlaying,
+  viewportResumeKey,
+  selectedBlockId,
+  onSelectBlock,
+  onPreviewBoundaryResize,
+  onCommitBoundaryResize,
   onSeek,
   referenceEvents,
+  referenceConverted,
 }: WaveformProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const mainRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [width, setWidth] = useState(800);
   const dragStartSecRef = useRef<number | null>(null);
   const dragStartXRef = useRef<number | null>(null);
+  const draggingBoundaryRef = useRef<number | null>(null);
+  const followPausedRef = useRef(false);
+  const playbackLeftPausedViewportRef = useRef(false);
+  const previousPlayingRef = useRef(isPlaying);
+  const [width, setWidth] = useState(800);
+  const [viewport, setViewport] = useState<ViewportRange>({
+    startSec: 0,
+    endSec: durationSec,
+  });
 
   useEffect(() => {
-    const el = containerRef.current;
-    if (!el) return;
+    setViewport({ startSec: 0, endSec: durationSec });
+    followPausedRef.current = false;
+    playbackLeftPausedViewportRef.current = false;
+  }, [durationSec]);
 
-    const updateWidth = () => {
-      const next = Math.max(200, Math.floor(el.clientWidth));
-      setWidth(next);
-    };
+  useEffect(() => {
+    const element = mainRef.current;
+    if (!element) return;
+    const updateWidth = () =>
+      setWidth(Math.max(MIN_MAIN_WIDTH, Math.floor(element.clientWidth)));
     updateWidth();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(updateWidth);
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, []);
 
-    if (typeof ResizeObserver === "undefined") {
+  const viewportDuration = Math.max(0, viewport.endSec - viewport.startSec);
+  const referenceStyle = getReferenceCurveVisibility(
+    Boolean(referenceEvents?.length),
+    referenceConverted,
+  );
+
+  useEffect(() => {
+    if (viewportResumeKey > 0) {
+      followPausedRef.current = false;
+      playbackLeftPausedViewportRef.current = false;
+    }
+  }, [viewportResumeKey]);
+
+  useEffect(() => {
+    if (isPlaying && !previousPlayingRef.current) {
+      followPausedRef.current = false;
+      playbackLeftPausedViewportRef.current = false;
+    }
+    previousPlayingRef.current = isPlaying;
+  }, [isPlaying]);
+
+  useEffect(() => {
+    if (!isPlaying || !shouldShowOverview(durationSec)) return;
+    if (followPausedRef.current) {
+      if (playheadTime < viewport.startSec || playheadTime > viewport.endSec) {
+        playbackLeftPausedViewportRef.current = true;
+      } else if (playbackLeftPausedViewportRef.current) {
+        followPausedRef.current = false;
+        playbackLeftPausedViewportRef.current = false;
+      }
       return;
     }
-    const ro = new ResizeObserver(updateWidth);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+    const next = followViewport(viewport, durationSec, playheadTime);
+    if (
+      next.startSec !== viewport.startSec ||
+      next.endSec !== viewport.endSec
+    ) {
+      setViewport(next);
+    }
+  }, [durationSec, isPlaying, playheadTime, viewport]);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -72,16 +428,20 @@ export function Waveform({
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
     const isDark =
-      window.matchMedia &&
-      window.matchMedia("(prefers-color-scheme: dark)").matches;
-
+      window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
     const bgColor = isDark ? "#12161d" : "#f8fafc";
     const gridColor = isDark ? "#263040" : "#e2e8f0";
-    const peakColor = isDark ? "rgba(120, 165, 220, 0.4)" : "rgba(59, 110, 165, 0.35)";
-    const rmsColor = isDark ? "rgba(120, 175, 240, 0.85)" : "rgba(47, 93, 143, 0.85)";
-    const vadColor = isDark ? "rgba(34, 197, 94, 0.35)" : "rgba(22, 163, 74, 0.35)";
+    const peakColor = isDark
+      ? "rgba(120, 165, 220, 0.4)"
+      : "rgba(59, 110, 165, 0.35)";
+    const rmsColor = isDark
+      ? "rgba(120, 175, 240, 0.85)"
+      : "rgba(47, 93, 143, 0.85)";
+    const vadColor = isDark
+      ? "rgba(34, 197, 94, 0.35)"
+      : "rgba(22, 163, 74, 0.35)";
     const speedLineColor = isDark ? "#fb923c" : "#ea580c";
-    const boundaryColor = isDark ? "rgba(255,255,255,0.28)" : "rgba(15,23,42,0.25)";
+    const referenceLineColor = isDark ? "#f09ab8" : "#c23f72";
     const selectionFill = isDark
       ? "rgba(239, 68, 68, 0.25)"
       : "rgba(220, 38, 38, 0.18)";
@@ -89,10 +449,24 @@ export function Waveform({
 
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, width, CANVAS_HEIGHT);
+    if (durationSec <= 0 || viewportDuration <= 0) return;
 
-    const midY = CANVAS_HEIGHT / 2;
+    const xForTime = (timeSec: number) =>
+      ((timeSec - viewport.startSec) / viewportDuration) * width;
+    const bandTop = BLOCK_LABEL_HEIGHT - 2;
+    const bandHeight = CANVAS_HEIGHT - bandTop - 3;
+    for (const block of blocks) {
+      const start = Math.max(block.startSec, viewport.startSec);
+      const end = Math.min(block.endSec, viewport.endSec);
+      if (end <= start) continue;
+      const left = xForTime(start);
+      const right = xForTime(end);
+      ctx.fillStyle = rgbaFromHex(BLOCK_COLORS[block.type], 0.2);
+      roundedRect(ctx, left + 2, bandTop, Math.max(1, right - left - 4), bandHeight, 8);
+      ctx.fill();
+    }
 
-    // Horizontal reference lines
+    const midY = (bandTop + CANVAS_HEIGHT - 5) / 2;
     ctx.strokeStyle = gridColor;
     ctx.lineWidth = 1;
     ctx.beginPath();
@@ -100,100 +474,80 @@ export function Waveform({
     ctx.lineTo(width, midY);
     ctx.stroke();
 
-    if (frames.length === 0 || durationSec <= 0) {
-      return;
-    }
-
-    // Downsample waveform per pixel column (O(frames), fast even for long tracks)
     const maxPeak = new Float32Array(width);
     const maxRms = new Float32Array(width);
     const hasVoice = new Uint8Array(width);
-
-    for (let i = 0; i < frames.length; i += 1) {
-      const f = frames[i];
-      const x = Math.min(
-        width - 1,
-        Math.max(0, Math.floor((f.timeSec / durationSec) * width)),
+    for (const frame of frames) {
+      if (frame.timeSec < viewport.startSec || frame.timeSec > viewport.endSec) {
+        continue;
+      }
+      const x = Math.max(
+        0,
+        Math.min(width - 1, Math.floor(xForTime(frame.timeSec))),
       );
-      if (f.peak > maxPeak[x]) maxPeak[x] = f.peak;
-      if (f.mainRms > maxRms[x]) maxRms[x] = f.mainRms;
-      if (f.voiceActive) hasVoice[x] = 1;
+      maxPeak[x] = Math.max(maxPeak[x], frame.peak);
+      maxRms[x] = Math.max(maxRms[x], frame.mainRms);
+      if (frame.voiceActive) hasVoice[x] = 1;
     }
 
-    // Voice activity strip along the bottom edge
     ctx.fillStyle = vadColor;
     for (let x = 0; x < width; x += 1) {
-      if (hasVoice[x]) {
-        ctx.fillRect(x, CANVAS_HEIGHT - 5, 1, 5);
-      }
+      if (hasVoice[x]) ctx.fillRect(x, CANVAS_HEIGHT - 5, 1, 5);
     }
 
-    // Peak envelope
     ctx.fillStyle = peakColor;
     for (let x = 0; x < width; x += 1) {
-      const h = Math.max(0, Math.min(1, maxPeak[x])) * (midY - 8);
-      if (h > 0.5) {
-        ctx.fillRect(x, midY - h, 1, h * 2);
-      }
+      const height = Math.max(0, Math.min(1, maxPeak[x])) * (midY - bandTop - 8);
+      if (height > 0.5) ctx.fillRect(x, midY - height, 1, height * 2);
     }
-
-    // RMS envelope
     ctx.fillStyle = rmsColor;
     for (let x = 0; x < width; x += 1) {
-      const h = Math.max(0, Math.min(1, maxRms[x])) * (midY - 8);
-      if (h > 0.5) {
-        ctx.fillRect(x, midY - h, 1, h * 2);
-      }
+      const height = Math.max(0, Math.min(1, maxRms[x])) * (midY - bandTop - 8);
+      if (height > 0.5) ctx.fillRect(x, midY - height, 1, height * 2);
     }
 
-    // Block boundaries
-    ctx.strokeStyle = boundaryColor;
-    ctx.setLineDash([4, 3]);
-    for (let i = 1; i < blocks.length; i += 1) {
-      const bx = Math.round((blocks[i].startSec / durationSec) * width) + 0.5;
-      ctx.beginPath();
-      ctx.moveTo(bx, 0);
-      ctx.lineTo(bx, CANVAS_HEIGHT);
-      ctx.stroke();
-    }
-
-    if (referenceEvents && referenceEvents.length > 0) {
+    if (
+      referenceEvents?.length &&
+      (referenceStyle.referenceDashed || !referenceStyle.generated)
+    ) {
       const referencePerCol = new Float32Array(width);
       const referenceHasData = new Uint8Array(width);
       for (let i = 0; i < referenceEvents.length; i += 1) {
         const event = referenceEvents[i];
+        const eventStart = event.time100ms / 10;
         const nextTime =
           i + 1 < referenceEvents.length
             ? referenceEvents[i + 1].time100ms / 10
             : durationSec;
+        if (nextTime < viewport.startSec || eventStart > viewport.endSec) continue;
         const startX = Math.max(
           0,
-          Math.min(width - 1, Math.floor((event.time100ms / 10 / durationSec) * width)),
+          Math.min(width - 1, Math.floor(xForTime(Math.max(eventStart, viewport.startSec)))),
         );
         const endX = Math.max(
           startX,
-          Math.min(width - 1, Math.ceil((nextTime / durationSec) * width)),
+          Math.min(width - 1, Math.ceil(xForTime(Math.min(nextTime, viewport.endSec)))),
         );
         for (let x = startX; x <= endX; x += 1) {
-          referencePerCol[x] = Math.max(referencePerCol[x], event.speed);
+          referencePerCol[x] = event.speed;
           referenceHasData[x] = 1;
         }
       }
-      ctx.strokeStyle = isDark ? "#c4b5d9" : "#8d7a9d";
-      ctx.lineWidth = 1;
-      ctx.setLineDash([6, 4]);
+      ctx.strokeStyle = referenceLineColor;
+      ctx.lineWidth = 2;
+      if (referenceStyle.referenceDashed) ctx.setLineDash([6, 4]);
       ctx.beginPath();
-      let startedReference = false;
+      let started = false;
       for (let x = 0; x < width; x += 1) {
         if (!referenceHasData[x]) continue;
         const y =
           CANVAS_HEIGHT -
           8 -
-          (Math.max(0, Math.min(1, referencePerCol[x] / SPEED_MAX)) *
-            (CANVAS_HEIGHT - 16));
-        if (!startedReference) {
+          (Math.max(0, Math.min(1, referencePerCol[x] / 100)) *
+            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
+        if (!started) {
           ctx.moveTo(x, y);
-          startedReference = true;
+          started = true;
         } else {
           ctx.lineTo(x, y);
         }
@@ -201,35 +555,32 @@ export function Waveform({
       ctx.stroke();
       ctx.setLineDash([]);
     }
-    ctx.setLineDash([]);
 
-    // Generated speed curve overlay (0..90 mapped bottom-to-top)
-    if (frameTrace.length > 0) {
+    if (referenceStyle.generated && frameTrace.length > 0) {
       const maxSpeedPerCol = new Float32Array(width);
       const minSpeedPerCol = new Float32Array(width);
       const colHasData = new Uint8Array(width);
-
-      for (let i = 0; i < frameTrace.length; i += 1) {
-        const t = frameTrace[i];
-        const x = Math.min(
-          width - 1,
-          Math.max(0, Math.floor((t.timeSec / durationSec) * width)),
+      for (const trace of frameTrace) {
+        if (
+          trace.timeSec < viewport.startSec ||
+          trace.timeSec > viewport.endSec
+        ) {
+          continue;
+        }
+        const x = Math.max(
+          0,
+          Math.min(width - 1, Math.floor(xForTime(trace.timeSec))),
         );
         if (!colHasData[x]) {
-          minSpeedPerCol[x] = t.renderedSpeed;
-          maxSpeedPerCol[x] = t.renderedSpeed;
+          minSpeedPerCol[x] = trace.renderedSpeed;
+          maxSpeedPerCol[x] = trace.renderedSpeed;
           colHasData[x] = 1;
         } else {
-          if (t.renderedSpeed < minSpeedPerCol[x]) {
-            minSpeedPerCol[x] = t.renderedSpeed;
-          }
-          if (t.renderedSpeed > maxSpeedPerCol[x]) {
-            maxSpeedPerCol[x] = t.renderedSpeed;
-          }
+          minSpeedPerCol[x] = Math.min(minSpeedPerCol[x], trace.renderedSpeed);
+          maxSpeedPerCol[x] = Math.max(maxSpeedPerCol[x], trace.renderedSpeed);
         }
       }
 
-      // Filled min/max envelope makes short rests visible on long tracks.
       ctx.fillStyle = isDark
         ? "rgba(251, 146, 60, 0.14)"
         : "rgba(234, 88, 12, 0.12)";
@@ -241,7 +592,7 @@ export function Waveform({
           CANVAS_HEIGHT -
           8 -
           (Math.max(0, Math.min(1, maxSpeedPerCol[x] / SPEED_MAX)) *
-            (CANVAS_HEIGHT - 16));
+            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
         if (!startedUpper) {
           ctx.moveTo(x, y);
           startedUpper = true;
@@ -255,7 +606,7 @@ export function Waveform({
           CANVAS_HEIGHT -
           8 -
           (Math.max(0, Math.min(1, minSpeedPerCol[x] / SPEED_MAX)) *
-            (CANVAS_HEIGHT - 16));
+            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
         ctx.lineTo(x, y);
       }
       ctx.closePath();
@@ -267,8 +618,11 @@ export function Waveform({
       let started = false;
       for (let x = 0; x < width; x += 1) {
         if (!colHasData[x]) continue;
-        const speedNorm = Math.max(0, Math.min(1, maxSpeedPerCol[x] / SPEED_MAX));
-        const y = CANVAS_HEIGHT - 8 - speedNorm * (CANVAS_HEIGHT - 16);
+        const y =
+          CANVAS_HEIGHT -
+          8 -
+          (Math.max(0, Math.min(1, maxSpeedPerCol[x] / SPEED_MAX)) *
+            (CANVAS_HEIGHT - BLOCK_LABEL_HEIGHT - 16));
         if (!started) {
           ctx.moveTo(x, y);
           started = true;
@@ -279,19 +633,23 @@ export function Waveform({
       ctx.stroke();
     }
 
-    // Selection overlay
     if (selection && selection.endSec > selection.startSec) {
-      const sx = (selection.startSec / durationSec) * width;
-      const ex = (selection.endSec / durationSec) * width;
-      ctx.fillStyle = selectionFill;
-      ctx.fillRect(sx, 0, Math.max(1, ex - sx), CANVAS_HEIGHT);
-      ctx.strokeStyle = selectionStroke;
-      ctx.lineWidth = 1.5;
-      ctx.strokeRect(sx + 0.5, 0.5, Math.max(1, ex - sx - 1), CANVAS_HEIGHT - 1);
+      const sx = xForTime(Math.max(selection.startSec, viewport.startSec));
+      const ex = xForTime(Math.min(selection.endSec, viewport.endSec));
+      if (ex > sx) {
+        ctx.fillStyle = selectionFill;
+        ctx.fillRect(sx, 0, ex - sx, CANVAS_HEIGHT);
+        ctx.strokeStyle = selectionStroke;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(sx + 0.5, 0.5, Math.max(1, ex - sx - 1), CANVAS_HEIGHT - 1);
+      }
     }
 
-    if (playheadTime >= 0 && playheadTime <= durationSec) {
-      const px = (playheadTime / durationSec) * width;
+    if (
+      playheadTime >= viewport.startSec &&
+      playheadTime <= viewport.endSec
+    ) {
+      const px = xForTime(playheadTime);
       ctx.strokeStyle = isDark ? "#fef08a" : "#b45309";
       ctx.lineWidth = 2;
       ctx.beginPath();
@@ -299,72 +657,246 @@ export function Waveform({
       ctx.lineTo(px + 0.5, CANVAS_HEIGHT);
       ctx.stroke();
     }
-  }, [frames, frameTrace, blocks, durationSec, width, selection, playheadTime, referenceEvents]);
+  }, [
+    blocks,
+    durationSec,
+    frameTrace,
+    frames,
+    playheadTime,
+    referenceEvents,
+    referenceStyle.generated,
+    referenceStyle.referenceDashed,
+    selection,
+    viewport,
+    viewportDuration,
+    width,
+  ]);
 
   const timeFromClientX = (clientX: number): number => {
-    const canvas = canvasRef.current;
-    if (!canvas || durationSec <= 0) return 0;
-    const rect = canvas.getBoundingClientRect();
+    const element = canvasRef.current;
+    if (!element || viewportDuration <= 0) return 0;
+    const rect = element.getBoundingClientRect();
     const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    return Math.round(ratio * durationSec * 10) / 10;
+    return Math.round((viewport.startSec + ratio * viewportDuration) * 10) / 10;
   };
+
+  useEffect(() => {
+    const element = mainRef.current;
+    if (!element || !shouldShowOverview(durationSec)) return;
+    const handleWheel = (event: globalThis.WheelEvent) => {
+      event.preventDefault();
+      const rect = element.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      const ratio = Math.max(
+        0,
+        Math.min(1, (event.clientX - rect.left) / rect.width),
+      );
+      followPausedRef.current = true;
+      playbackLeftPausedViewportRef.current = false;
+      setViewport(
+        event.shiftKey
+          ? panViewportByWheel(
+              viewport,
+              durationSec,
+              event.deltaX !== 0 ? event.deltaX : event.deltaY,
+            )
+          : zoomViewport(viewport, durationSec, event.deltaY < 0, ratio),
+      );
+    };
+    element.addEventListener("wheel", handleWheel, { passive: false });
+    return () => element.removeEventListener("wheel", handleWheel);
+  }, [durationSec, viewport]);
+
+  const visibleBlocks = blocks
+    .map((block, index) => ({ block, index }))
+    .filter(
+      ({ block }) =>
+        block.endSec > viewport.startSec && block.startSec < viewport.endSec,
+    );
 
   return (
     <div ref={containerRef} className="waveform-container">
+      {shouldShowOverview(durationSec) && (
+        <OverviewMap
+          frames={frames}
+          blocks={blocks}
+          durationSec={durationSec}
+          playheadTime={playheadTime}
+          viewport={viewport}
+          onViewportChange={setViewport}
+          onManualInteraction={() => {
+            followPausedRef.current = true;
+            playbackLeftPausedViewportRef.current = false;
+          }}
+        />
+      )}
       <div className="waveform-legend">
         <span>波形（薄: Peak / 濃: RMS）</span>
-        <span className="legend-item legend-item--speed">生成スピード (0–90)</span>
+        {referenceStyle.generated && (
+          <span className="legend-item legend-item--speed">生成スピード (0–90)</span>
+        )}
+        {referenceEvents && referenceStyle.referenceDashed && (
+          <span className="legend-item legend-item--reference legend-item--reference-dashed">
+            参照CSV (0–100)
+          </span>
+        )}
+        {referenceEvents && !referenceStyle.generated && (
+          <span className="legend-item legend-item--reference">
+            参照CSV (0–100)
+          </span>
+        )}
         <span className="legend-item legend-item--vad">有声区間</span>
-        <span className="waveform-legend__hint">
-          波形上をドラッグして範囲選択
-        </span>
+        {shouldShowOverview(durationSec) && (
+          <span className="waveform-legend__hint">
+            ホイールで拡大・縮小 / Shift+ホイールで左右移動（表示範囲: {formatTime(viewport.startSec)} –{" "}
+            {formatTime(viewport.endSec)}）
+          </span>
+        )}
+        {!shouldShowOverview(durationSec) && (
+          <span className="waveform-legend__hint">
+            波形上をドラッグして範囲選択
+          </span>
+        )}
       </div>
-      <canvas
-        ref={canvasRef}
-        className="waveform-canvas"
-        style={{ height: `${CANVAS_HEIGHT}px` }}
-        onPointerDown={(e) => {
-          if (durationSec <= 0) return;
-          e.currentTarget.setPointerCapture(e.pointerId);
-          const start = timeFromClientX(e.clientX);
-          dragStartSecRef.current = start;
-          dragStartXRef.current = e.clientX;
-          onSelectionChange({ startSec: start, endSec: start });
-        }}
-        onPointerMove={(e) => {
-          if (dragStartSecRef.current === null) return;
-          const curr = timeFromClientX(e.clientX);
-          const startSec = Math.min(dragStartSecRef.current, curr);
-          const endSec = Math.max(dragStartSecRef.current, curr);
-          onSelectionChange({ startSec, endSec });
-        }}
-        onPointerUp={(e) => {
-          if (dragStartSecRef.current === null) return;
-          const end = timeFromClientX(e.clientX);
-          const start = dragStartSecRef.current;
-          dragStartSecRef.current = null;
-          const startX = dragStartXRef.current;
-          dragStartXRef.current = null;
-          const startSec = Math.min(start, end);
-          const endSec = Math.max(start, end);
+      <div
+        ref={mainRef}
+        className="waveform-main"
+      >
+        <canvas
+          ref={canvasRef}
+          className="waveform-canvas"
+          style={{ height: `${CANVAS_HEIGHT}px` }}
+          onPointerDown={(event) => {
+            if (durationSec <= 0 || event.button !== 0) return;
+            event.currentTarget.setPointerCapture(event.pointerId);
+            const start = timeFromClientX(event.clientX);
+            dragStartSecRef.current = start;
+            dragStartXRef.current = event.clientX;
+            onSelectionChange({ startSec: start, endSec: start });
+          }}
+          onPointerMove={(event) => {
+            if (dragStartSecRef.current === null) return;
+            const current = timeFromClientX(event.clientX);
+            onSelectionChange({
+              startSec: Math.min(dragStartSecRef.current, current),
+              endSec: Math.max(dragStartSecRef.current, current),
+            });
+          }}
+          onPointerUp={(event) => {
+            if (dragStartSecRef.current === null) return;
+            const end = timeFromClientX(event.clientX);
+            const start = dragStartSecRef.current;
+            dragStartSecRef.current = null;
+            const startX = dragStartXRef.current;
+            dragStartXRef.current = null;
+            const startSec = Math.min(start, end);
+            const endSec = Math.max(start, end);
+            if (
+              startX !== null &&
+              decideWaveformPointerAction(event.clientX - startX) === "seek"
+            ) {
+              onSelectionChange(null);
+              onSeek(start);
+            } else if (Math.abs(endSec - startSec) >= 0.1) {
+              onSelectionChange({ startSec, endSec });
+            } else {
+              onSelectionChange(null);
+            }
+          }}
+          onPointerCancel={() => {
+            dragStartSecRef.current = null;
+            dragStartXRef.current = null;
+            onSelectionChange(null);
+          }}
+        />
+        <div className="integrated-block-labels">
+          {visibleBlocks.map(({ block, index }) => {
+            const visibleStart = Math.max(block.startSec, viewport.startSec);
+            const visibleEnd = Math.min(block.endSec, viewport.endSec);
+            const left =
+              ((visibleStart - viewport.startSec) / viewportDuration) * 100;
+            const blockWidth =
+              ((visibleEnd - visibleStart) / viewportDuration) * 100;
+            const isCurrent =
+              playheadTime >= block.startSec &&
+              (playheadTime < block.endSec ||
+                (playheadTime === durationSec && block.endSec === durationSec));
+            const isSelected = block.id === selectedBlockId;
+            const showType = blockWidth * width >= 88;
+            return (
+              <button
+                key={block.id}
+                type="button"
+                className={`integrated-block-label${isCurrent ? " integrated-block-label--current" : ""}${isSelected ? " integrated-block-label--selected" : ""}`}
+                style={{
+                  left: `${left}%`,
+                  width: `${blockWidth}%`,
+                  backgroundColor: BLOCK_COLORS[block.type],
+                  color: BLOCK_TEXT_COLORS[block.type],
+                }}
+                title={`#${index + 1} ${BLOCK_LABELS[block.type]}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
+                aria-label={`ブロック ${index + 1}: ${BLOCK_LABELS[block.type]}、${formatTime(block.startSec)}から${formatTime(block.endSec)}`}
+                onClick={() => onSelectBlock(block.id)}
+              >
+                {blockWidth * width >= 24
+                  ? `#${index + 1}${showType ? ` ${BLOCK_SHORT_LABELS[block.type]}` : ""}`
+                  : null}
+              </button>
+            );
+          })}
+        </div>
+        {blocks.slice(0, -1).map((block, index) => {
+          const boundaryTime = block.endSec;
           if (
-            startX !== null &&
-            decideWaveformPointerAction(e.clientX - startX) === "seek"
+            boundaryTime <= viewport.startSec ||
+            boundaryTime >= viewport.endSec
           ) {
-            onSelectionChange(null);
-            onSeek(start);
-          } else if (Math.abs(endSec - startSec) >= 0.1) {
-            onSelectionChange({ startSec, endSec });
-          } else {
-            onSelectionChange(null);
+            return null;
           }
-        }}
-        onPointerCancel={() => {
-          dragStartSecRef.current = null;
-          dragStartXRef.current = null;
-          onSelectionChange(null);
-        }}
-      />
+          const left =
+            ((boundaryTime - viewport.startSec) / viewportDuration) * 100;
+          return (
+            <div
+              key={`${block.id}-boundary`}
+              role="separator"
+              aria-orientation="vertical"
+              aria-label={`境界 ${formatTime(boundaryTime)} をドラッグして移動`}
+              className="integrated-block-boundary"
+              style={{ left: `${left}%` }}
+              onPointerDown={(event) => {
+                event.stopPropagation();
+                event.currentTarget.setPointerCapture(event.pointerId);
+                draggingBoundaryRef.current = index;
+              }}
+              onPointerMove={(event) => {
+                if (draggingBoundaryRef.current !== index) return;
+                onPreviewBoundaryResize(index, timeFromClientX(event.clientX));
+              }}
+              onPointerUp={(event) => {
+                if (draggingBoundaryRef.current !== index) return;
+                draggingBoundaryRef.current = null;
+                event.currentTarget.releasePointerCapture(event.pointerId);
+                onCommitBoundaryResize();
+              }}
+              onPointerCancel={() => {
+                if (draggingBoundaryRef.current !== index) return;
+                draggingBoundaryRef.current = null;
+                onCommitBoundaryResize();
+              }}
+            />
+          );
+        })}
+        {playheadTime >= viewport.startSec &&
+          playheadTime <= viewport.endSec && (
+            <div
+              className="integrated-block-playhead"
+              style={{
+                left: `${((playheadTime - viewport.startSec) / viewportDuration) * 100}%`,
+              }}
+              aria-hidden="true"
+            />
+          )}
+      </div>
     </div>
   );
 }

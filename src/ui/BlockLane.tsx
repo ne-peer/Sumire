@@ -3,7 +3,6 @@ import { BLOCK_TYPES, type Block, type BlockType } from "../blocks/types";
 import {
   BLOCK_COLORS,
   BLOCK_LABELS,
-  BLOCK_SHORT_LABELS,
   BLOCK_TEXT_COLORS,
   formatTime,
 } from "./format";
@@ -15,13 +14,9 @@ import {
 
 interface BlockLaneProps {
   blocks: readonly Block[];
-  durationSec: number;
   selectedBlockId: string | null;
   canUndo: boolean;
-  playheadTime: number;
   onSelectBlock: (id: string) => void;
-  onPreviewBoundaryResize: (boundaryIndex: number, newTimeSec: number) => void;
-  onCommitBoundaryResize: () => void;
   onChangeBlockType: (blockId: string, newType: BlockType) => void;
   onSplitBlock: (blockId: string, splitSec: number) => void;
   onMergeWithNext: (firstIndex: number) => void;
@@ -33,13 +28,9 @@ interface BlockLaneProps {
 
 export function BlockLane({
   blocks,
-  durationSec,
   selectedBlockId,
   canUndo,
-  playheadTime,
   onSelectBlock,
-  onPreviewBoundaryResize,
-  onCommitBoundaryResize,
   onChangeBlockType,
   onSplitBlock,
   onMergeWithNext,
@@ -48,8 +39,6 @@ export function BlockLane({
   onSplitAtPlayhead,
   onStopAtPlayhead,
 }: BlockLaneProps) {
-  const trackRef = useRef<HTMLDivElement | null>(null);
-  const draggingBoundaryRef = useRef<number | null>(null);
   const blockTypeControlRef = useRef<HTMLDivElement | null>(null);
   const [splitTimeInput, setSplitTimeInput] = useState("");
   const [blockTypeMenuOpen, setBlockTypeMenuOpen] = useState(false);
@@ -80,14 +69,6 @@ export function BlockLane({
     return () => document.removeEventListener("pointerdown", handlePointerDown);
   }, [blockTypeMenuOpen]);
 
-  const timeFromClientX = (clientX: number): number => {
-    const el = trackRef.current;
-    if (!el || durationSec <= 0) return 0;
-    const rect = el.getBoundingClientRect();
-    const ratio = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
-    return Math.round(ratio * durationSec * 10) / 10;
-  };
-
   const handleSplitAtMidpoint = () => {
     if (!selectedBlock) return;
     const mid = (selectedBlock.startSec + selectedBlock.endSec) / 2;
@@ -104,87 +85,6 @@ export function BlockLane({
 
   return (
     <div className="block-lane-wrapper">
-      <div
-        ref={trackRef}
-        className="block-lane"
-        role="group"
-        aria-label="ブロックレーン"
-      >
-        {blocks.map((block, index) => {
-          const leftPct =
-            durationSec > 0 ? (block.startSec / durationSec) * 100 : 0;
-          const widthPct =
-            durationSec > 0
-              ? ((block.endSec - block.startSec) / durationSec) * 100
-              : 100;
-          const isSelected = block.id === selectedBlockId;
-
-          return (
-            <div key={block.id}>
-              <button
-                type="button"
-                className={`block-segment${isSelected ? " block-segment--selected" : ""}`}
-                style={{
-                  left: `${leftPct}%`,
-                  width: `${widthPct}%`,
-                  backgroundColor: BLOCK_COLORS[block.type],
-                  color: BLOCK_TEXT_COLORS[block.type],
-                }}
-                title={`${BLOCK_LABELS[block.type]}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
-                onClick={() => onSelectBlock(block.id)}
-              >
-                {widthPct >= 6 ? (
-                  <span className="block-segment__label">
-                    {BLOCK_SHORT_LABELS[block.type]}
-                  </span>
-                ) : null}
-              </button>
-
-              {index < blocks.length - 1 && (
-                <div
-                  role="separator"
-                  aria-orientation="vertical"
-                  aria-label={`境界 ${formatTime(block.endSec)} をドラッグして移動`}
-                  className="block-handle"
-                  style={{
-                    left: `${
-                      durationSec > 0 ? (block.endSec / durationSec) * 100 : 0
-                    }%`,
-                  }}
-                  onPointerDown={(e) => {
-                    e.stopPropagation();
-                    e.currentTarget.setPointerCapture(e.pointerId);
-                    draggingBoundaryRef.current = index;
-                  }}
-                  onPointerMove={(e) => {
-                    if (draggingBoundaryRef.current !== index) return;
-                    onPreviewBoundaryResize(index, timeFromClientX(e.clientX));
-                  }}
-                  onPointerUp={(e) => {
-                    if (draggingBoundaryRef.current !== index) return;
-                    draggingBoundaryRef.current = null;
-                    e.currentTarget.releasePointerCapture(e.pointerId);
-                    onCommitBoundaryResize();
-                  }}
-                  onPointerCancel={() => {
-                    if (draggingBoundaryRef.current !== index) return;
-                    draggingBoundaryRef.current = null;
-                    onCommitBoundaryResize();
-                  }}
-                />
-              )}
-            </div>
-          );
-        })}
-        {playheadTime >= 0 && durationSec > 0 && (
-          <div
-            className="block-lane__playhead"
-            style={{ left: `${(playheadTime / durationSec) * 100}%` }}
-            aria-hidden="true"
-          />
-        )}
-      </div>
-
       <div className="block-toolbar">
         <div className="block-toolbar__group">
           <button type="button" className="secondary-button" onClick={onSplitAtPlayhead}>

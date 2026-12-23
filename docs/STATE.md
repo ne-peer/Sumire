@@ -4,11 +4,11 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 
 ## Current status
 
-- Date: 2026-12-23
-- Phase: Stage 13 complete (block-type dropdown color)
+- Date: 2026-12-24
+- Phase: Stage 14 overview drag hardening complete
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: No implementation stage currently specified
+- Next task: No further implementation stage is currently specified
 
 ## Current decisions
 
@@ -26,6 +26,112 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 
 ## Last completed work
+
+### 2026-12-24 Stage 14 follow-up: repeatable overview-frame dragging
+
+- Agent/tool: Copilot SDK in VS Code
+- Root cause and fix:
+  - The overview used pointer capture but relied on implicit release and did not clear drag state on `lostpointercapture`. This left an incomplete cleanup path if capture ended outside the normal pointer-up flow.
+  - Explicitly release capture on pointer-up/cancel and clear the matching pointer state on lost capture. Frame drags now only pan; unmoved overview clicks still center.
+  - Main-waveform range/seek handlers are not attached to the overview. The overview map now uses a default cursor, while its frame uses grab/grabbing.
+- Completed:
+  - Browser-checked zoom followed by three alternating left/right frame drags. Every drag moved the viewport; capture was released after each. Seeking, selection, and blocks remained unchanged.
+  - Verified click-to-center remains functional and the cursor states are default/grab/grabbing.
+- Files changed:
+  - Updated `src/ui/Waveform.tsx`, `src/index.css`, `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser test with a temporary synthetic long WAV
+- Test results:
+  - `npm test`: passed — 12 test files, 80 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, Vite production build succeeded
+  - The reported first-only failure was not reproducible in the shared browser before hardening; the repeated sequence passed after explicit lifecycle cleanup.
+- Known issues:
+  - None related to overview interactions.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - No implementation stage is currently specified; await the next requested task.
+
+### 2026-12-24 Stage 14 visual follow-up: integrated block label boundaries
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Removed visible boundary grips and hover stripes from the integrated label bar; the boundary hit area remains transparent and draggable.
+  - Added visual spacing between label chips and retained a distinct selected-block outline, rounded corners, labels, and playhead.
+  - README instructions did not need changes because this visual-only adjustment does not change operation.
+- Files changed:
+  - Updated `src/ui/Waveform.tsx`, `src/index.css`, `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser screenshot and boundary-drag check using a temporary synthetic long WAV
+- Test results:
+  - `npm test`: passed — 12 test files, 80 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, Vite production build succeeded
+  - Browser check: block labels `#1 焦らし`, `#2 通常`, and `#3 フィニッシュ` displayed without visible vertical divider/grip marks; dragging a boundary still resized the adjacent blocks.
+- Known issues:
+  - None related to this visual fix.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - No implementation stage is currently specified; await the next requested task.
+
+### 2026-12-24 Stage 14 follow-up: viewport pan and small UI fixes
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Shift+wheel over the overview or main waveform now pans horizontally by a fraction of the current viewport duration, clamps to track bounds, and pauses playback follow. Plain wheel continues to zoom.
+  - Verified overview-frame drag moves the viewport without triggering click-centering, seeking, range selection, or block editing.
+  - Removed full-height divider lines between integrated blocks while retaining short boundary grips and drag hit targets.
+  - Styled Undo light blue with readable light/dark and disabled states.
+  - Updated Japanese README instructions for Shift+wheel panning.
+- Files changed:
+  - Updated `src/ui/waveformViewport.ts`, `src/ui/waveformViewport.test.ts`, `src/ui/Waveform.tsx`, `src/index.css`, `README.md`, `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser smoke test using a temporary synthetic long WAV
+- Test results:
+  - `npm test`: passed — 12 test files, 80 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, Vite production build succeeded
+  - Browser smoke test: frame drag shifted the viewport by the expected map-relative amount, preserving duration and leaving playback position/selection unchanged; Shift+wheel panned on both overview and waveform without changing duration or page scroll; plain wheel zoomed.
+- Known issues:
+  - Playback-follow timing and theme appearance still have no browser-automated coverage.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - No implementation stage is currently specified; await the next requested task.
+
+### 2026-12-24 Stage 14: Waveform viewport, integrated blocks, and reference emphasis
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Added a full-track overview map for tracks longer than 10 minutes and retained the initial full-track viewport.
+  - Added pointer-centered wheel zoom on the overview/main waveform, overview click-centering, draggable viewport frame, track-bound clamping, and a 10-second minimum view.
+  - Kept viewport coordinates consistent across waveform/speed curves, selection, block labels, boundary resizing, seeking, and playhead.
+  - Added playback follow when the playhead exits the viewport. Overview/manual wheel interaction pauses follow until playback leaves and re-enters the viewport; seeking or starting playback resumes follow.
+  - Moved rounded, muted-color block regions and numbered Japanese labels into the waveform, with a larger current-block label and distinct selection/boundary/playhead indicators. Block controls and list remain below; the separate visual lane was removed.
+  - Reference CSV is shown as a solid pink curve alone before conversion; after conversion, generated motion is orange solid and reference motion is pink dashed.
+  - Updated Japanese README instructions for long-track navigation, integrated blocks, follow behavior, and reference-curve emphasis.
+- Files changed:
+  - Added `src/ui/waveformViewport.ts`, `src/ui/waveformViewport.test.ts`
+  - Updated `src/ui/Waveform.tsx`, `src/ui/BlockLane.tsx`, `src/ui/App.tsx`, `src/index.css`, `README.md`, `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser smoke test using a temporary synthetic 10:01 WAV and temporary reference CSV
+- Test results:
+  - `npm test`: passed — 12 test files, 79 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, Vite production build succeeded
+  - Browser smoke test: overview appeared with integrated blocks; wheel zoom and overview click moved the viewport; zoomed block-boundary dragging updated the correct block time; waveform click sought to the viewport time; no browser console errors; reference legend changed from reference-only to generated-plus-reference after conversion.
+- Known issues:
+  - Browser interaction checks were manual smoke tests; viewport helper logic has unit tests, but browser automation does not yet cover overview-frame dragging, playback-follow timing, or both theme appearances.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - No implementation stage is currently specified; await the next requested task.
 
 ### 2026-12-23 Stage 13: Block-type dropdown color inside control
 
@@ -51,7 +157,7 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Decisions needing human confirmation:
   - None.
 - Next recommended task:
-  - No implementation stage is currently specified.
+  - Implement Stage 14 from `docs/IMPLEMENTATION_PLAN.md`.
 
 ### 2026-12-23 Stage 12: Reference CSV, privacy note, and footer
 

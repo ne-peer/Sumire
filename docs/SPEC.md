@@ -685,3 +685,13 @@ After using the Stage 10 simulator, the owner confirmed playback and simulation 
 5. The header shows, in smaller lower-contrast text: `音声ファイルの読み込み、解析、編集、CSV生成はすべてブラウザ内で行われ、音声やプロジェクトデータが外部へ送信されることはありません。`
 6. A horizontal footer shows `Sumire v<version>`, `Developed by ne_peer`, `© 2026 ne_peer`, and a linked `github.com/ne-peer/Sumire`. Version comes from `package.json` as the single source of truth.
 7. Header logo and favicon are circular with transparent corners; logo background color is `#b789e8`.
+
+
+## 22. Waveform viewport and integrated block requirements (2026-12-24)
+
+1. For audio longer than 10 minutes, show an overview map above the main waveform with full waveform, block colors, playhead, and viewport frame. Initial viewport is full track.
+2. Overview click centers the viewport; dragging the frame moves it. Mouse wheel over overview or main waveform zooms; wheel elsewhere scrolls the page normally.
+3. Main waveform, speed curves, blocks, selection, playhead, and boundary editing all use the viewport time range and remain accurate when zoomed.
+4. During playback, viewport follows when playhead leaves it; manual viewport interaction temporarily pauses follow under a simple documented rule.
+5. Separate block lane is removed. Blocks are rounded colored regions integrated into the waveform area, with label space above waveform and `#<number> <type>` at upper left. The playhead block label is larger.
+6. Read-only reference CSV hides generated orange solid curve and shows reference as pink solid. After conversion, generated is orange solid and reference is pink dashed.

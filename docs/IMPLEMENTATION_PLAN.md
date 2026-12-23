@@ -385,6 +385,62 @@ Checkpoint:
 
 Suggested commit: `fix: move block colors inside type dropdown`
 
+## Stage 14: Waveform viewport, integrated blocks, and reference emphasis
+
+Goal: make long tracks easier to inspect/edit with an overview map, wheel zoom, integrated rounded blocks, and clearer reference-CSV emphasis.
+
+### Overview map and viewport
+
+- Show an overview map above the main waveform only when audio duration is longer than 10 minutes.
+- Initial main viewport is the full track.
+- Overview shows full waveform, block colors, playhead, and a clear viewport frame for the main waveform range.
+- Clicking the overview centers the main viewport on that time without changing viewport duration. Dragging the viewport frame moves the main viewport. Clamp to track bounds.
+- Mouse wheel over the overview map or main waveform area zooms the main viewport in/out. Wheel elsewhere keeps normal page scrolling. Prevent page scroll only while handling wheel zoom over those areas.
+- Zoom around the pointer time where practical. Set sensible minimum/maximum viewport durations; maximum is full track. Do not require a zoom slider or preset buttons.
+- Main waveform renders only the viewport range: waveform, generated/reference speed curves, integrated blocks, selection, playhead, boundary handles.
+- Existing interactions remain accurate in zoomed view: click seek, drag range selection, block selection, boundary dragging, split/stop at playhead, range loop.
+- During playback, if playhead leaves the zoomed viewport, follow by moving viewport so playback remains visible. Manual overview/viewport interaction temporarily pauses follow until playback re-enters or user seeks/plays again; implement a simple predictable rule and document it in STATE.
+- Tracks of 10 minutes or less keep full-track main view and no overview map.
+
+### Integrated rounded blocks
+
+- Remove the separate block lane below the waveform and integrate blocks into the main waveform area.
+- Reserve label space above the waveform inside the integrated area.
+- Each visible block is a rounded colored region with a small gap from neighbors, preserving the muted warm palette and waveform readability.
+- Label at upper left of each block: `#<number> <Japanese type>`, for example `#1 焦らし`.
+- The block containing the current playhead shows its number and type larger, inspired by the supplied music-editor reference. Other labels remain smaller.
+- Narrow blocks may show number only or omit label to avoid overlap; selected/current block label should remain identifiable where practical.
+- Selected block, boundary handles, playhead, and selection range remain visually distinct in light/dark themes.
+- Block list and custom type dropdown remain below.
+
+### Reference CSV emphasis
+
+- Before conversion, while reference CSV is read-only: hide the generated orange solid speed curve and draw the reference CSV speed curve as a clear pink solid line.
+- After `Sumireで編集する` conversion: show generated motion as orange solid line and reference CSV as pink dashed line for comparison.
+- Simulation source toggle behavior remains consistent with the emphasized curve; do not silently change exported motion or blocks.
+- Legend/labels must make clear which curve is generated vs reference in both states.
+
+Tests/checkpoint:
+
+- Unit tests for viewport clamping, wheel zoom around pointer, overview click/drag mapping, >10-minute overview threshold, playback follow decision, and reference curve style state where practical.
+- Long track starts full view, overview appears, wheel zoom works only over map/main waveform, overview click/drag moves viewport, editing remains accurate zoomed.
+- Integrated rounded blocks show `#N type`; current playhead block label is larger; separate block lane is gone.
+- Read-only reference shows pink solid only; after conversion shows orange solid + pink dashed.
+- Full tests/build pass; README and STATE updated.
+
+Suggested commit: `feat: add waveform viewport and integrated blocks`
+
+### Stage 14 follow-up: viewport pan and small UI fixes
+
+Owner screen check approved the appearance and read-only reference display. Fix only:
+
+- Shift+mouse wheel over the overview map or main waveform pans the viewport left/right without zooming or scrolling the page. Plain wheel remains zoom. Pan amount should scale with viewport duration and clamp to track bounds; manual pan pauses playback follow under the existing rule.
+- Fix overview viewport-frame dragging: dragging the visible frame left/right must move the viewport. Click-to-center already works and must remain. Diagnose event conflicts (pointer capture, click handler, selection/range logic, child overlay hit-testing) and ensure frame drag does not trigger click-centering, seeking, range selection, or block editing.
+- Remove block divider lines between integrated rounded blocks; rounded regions and gaps are sufficient. Preserve selected state and boundary-drag affordance.
+- Make the Undo (`もとに戻す`) button light blue so it stands out slightly, readable in light/dark themes and distinct when disabled.
+- Add/update unit tests for Shift-wheel pan and overview drag mapping where practical; browser-check frame dragging and Shift-wheel pan.
+- Run tests/build, update README if operation instructions mention wheel behavior, and update STATE. No commit/push unless asked.
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
