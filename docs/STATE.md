@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-23
-- Phase: Stage 4 complete (motion generation)
+- Phase: Stage 5 complete (editing GUI)
 - Platform: local web app
 - Repository documents: English only
-- Next task: Stage 5 in `docs/IMPLEMENTATION_PLAN.md` — editing GUI
+- Next task: Stage 6 in `docs/IMPLEMENTATION_PLAN.md` — export, project files, and MVP acceptance
 
 ## Current decisions
 
@@ -23,6 +23,40 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Repository documents are English only. Japanese history is maintained outside the repository by Sumire.
 
 ## Last completed work
+
+### 2026-12-23 Stage 5: Editing GUI
+
+- Agent/tool: Copilot CLI (VS Code Copilot SDK)
+- Completed:
+  - Preserved the existing partial Stage 5 implementation on branch `wip/stage5` and completed it rather than replacing or resetting it.
+  - Confirmed the existing GUI provides local audio loading, default block display, aligned waveform/speed/block views, block selection and type change, split/merge/delete actions, drag boundaries, waveform range selection, stop-range conversion, undo/reset controls, settings inputs, generated-motion statistics, and CSV validation feedback.
+  - Fixed no-op block edits so split/type/merge/delete/range actions do not create unnecessary undo entries.
+  - Made boundary-drag undo snapshot handling independent of React render timing.
+  - Made waveform range completion calculate the final range directly from the pointer-up coordinates, avoiding stale selection state.
+  - Cleared range selection on pointer cancellation.
+  - Added comprehensive settings validation for silence, timing, rest, direction-hold, ramp, and speed values.
+  - Safe generation bounds remain enforced by the existing motion layer.
+  - Added synthetic settings-validation unit coverage.
+  - Did not implement Stage 6 CSV export UI or project JSON export/import/persistence.
+- Files changed:
+  - Updated `src/ui/App.tsx`, `src/ui/BlockLane.tsx`, `src/ui/Waveform.tsx`, `src/ui/SettingsPanel.tsx`
+  - Updated `src/project/types.ts`
+  - Added `src/project/project.test.ts`
+- Tests run:
+  - `npm test` (`vitest run`)
+  - `npm run build` (`tsc --noEmit && vite build`)
+- Test results:
+  - `npm test`: passed — 6 test files, 44 tests
+  - `npm run build`: passed — `tsc --noEmit` clean, `vite build` succeeded (`dist/`)
+- Known issues:
+  - Optional audio playback/playhead synchronization was not added; it remains optional for Stage 5 and was omitted to keep editing stable.
+  - Exact Dankelheit CSV file-association rule remains unconfirmed.
+  - Web Audio API fallback still decodes full non-WAV tracks into memory.
+  - CSV export UI and project JSON save/load are intentionally deferred to Stage 6.
+- Decisions needing human confirmation:
+  - None for Stage 5.
+- Next recommended task:
+  - Stage 6 in `docs/IMPLEMENTATION_PLAN.md`: CSV export with configurable suffix, project JSON export/import, settings persistence, unsupported-audio error handling, final export validation, and README/MVP acceptance updates.
 
 ### 2026-12-23 Stage 4: Motion generation
 
@@ -234,9 +268,9 @@ Known issues:
 
 ## Next recommended task
 
-Implement only Stage 5 in `docs/IMPLEMENTATION_PLAN.md`: editing GUI.
+Implement only Stage 6 in `docs/IMPLEMENTATION_PLAN.md`: export, project files, and MVP acceptance.
 
-Implement waveform display, block lane aligned with waveform, draggable block boundaries, block split/merge/delete/type-change controls, range selection and conversion to stop block, threshold settings via text/number inputs, statistics panel, generated speed curve (if feasible), and optional audio playback synchronization. Do not implement final CSV/project export workflow polish belonging to Stage 6 unless scoped cleanly.
+Add CSV export with configurable suffix, project JSON export/import, settings persistence, unsupported or undecodable audio handling, final validation before export, README usage instructions, and acceptance checks against `docs/SPEC.md`. Do not alter the completed Stage 5 editing behavior unless a Stage 6 blocker requires a focused fix.
 
 ## Handoff template
 
