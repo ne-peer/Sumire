@@ -140,6 +140,7 @@ Do not share real audio-work names or private content externally unless necessar
 |---|---|---|---|---|
 | 2026-12-23 | Specification | Chose local web app, default blocks tease/normal/finish at 30/30/40, normal speed 30–80, absolute limits 20–90 | MVP specification created | Implement with external AI agents |
 | 2026-12-23 | Documentation | Added `AGENTS.md`, English canonical documents, and state handoff process | Repository prepared for rotating agents | Use English documents as AI-facing source of truth |
+| 2026-12-24 | Block model | Real-device testing prompted adjustable stimulation definitions, fixed speeds, explicit patterns, rest duration/count, and per-definition silence behavior | Specification finalized in SPEC section 24 | Implement Stages 16–19 before design redesign |
 
 ### 2026-12-23 Real-track MVP feedback
 
@@ -153,6 +154,13 @@ Do not share real audio-work names or private content externally unless necessar
 - Decision: implement Stages 7–10 in `docs/IMPLEMENTATION_PLAN.md` before further parameter tuning.
 
 ## 7. Change history
+
+### 2026-12-24 Stages 16–19 specification
+
+- Specified adjustable stimulation block definitions, pattern motion, rest duration/count, per-definition silence behavior, definition settings files, and project-embedded definitions.
+- Former finish becomes climax; new finish defaults to speed 90, fixed 3-second reversal, and no rests.
+- Old project backward compatibility is not required. Reference conversion remains low-cost mapping to built-in presets.
+- Change category: specification / planned breaking model change.
 
 ### 2026-12-23 Stage 12
 

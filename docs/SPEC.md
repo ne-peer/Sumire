@@ -703,3 +703,79 @@ After using the Stage 10 simulator, the owner confirmed playback and simulation 
 2. Automatic generation analysis source is selectable: combined left+right (default), left only, or right only.
 3. Combined voice activity is the union of channels; combined loudness/excitement must not cancel one-sided speech. Left-only/right-only restrict analysis to that channel.
 4. Changing source recomputes analysis and motion without resetting blocks/viewport/playhead/reference. Selection persists in settings/project; legacy auto migrates to combined and legacy left/right are preserved.
+
+
+## 24. Adjustable stimulation block definitions (2026-12-24)
+
+This section supersedes conflicting block, speed-range, default-layout, and motion-generation requirements in earlier sections. It was decided after real-device testing. Design redesign remains postponed until this model is implemented and evaluated.
+
+### 24.1 Block definitions and placements
+
+1. A block is an adjustable stimulation definition, not merely a semantic label. Timeline placements reference a definition by stable ID. Editing a definition immediately applies to every placement using it.
+2. At most 200 block definitions may exist. Timeline placements are unlimited.
+3. Built-in definitions are stop, tease (`焦らし`), normal (`通常`), climax (`クライマックス`), and finish (`フィニッシュ`). The former finish preset is renamed climax; finish is a new stronger preset.
+4. Built-in definitions cannot be deleted, but their name, color, and adjustable values can be edited, subject to the stop-speed rule below. User definitions can be added, renamed, recolored, duplicated, reordered, and deleted.
+5. Deleting an in-use user definition requires a warning. If the user confirms force deletion, every placement using it is replaced with the built-in stop definition while preserving placement boundaries. Undo must be able to restore the prior placements and definition state where practical.
+6. Duplicate names are not assumed to identify definitions; stable IDs do. The UI should still make definitions distinguishable by name and color.
+
+### 24.2 Definition fields and patterns
+
+Each non-stop definition has a pattern, rest settings, and a per-definition `無音区間も動作` option. Speed is a fixed configured value and does not vary with loudness, excitement, track progress, or other audio features.
+
+Patterns are:
+
+1. **Long rotation**: rotate in one direction for a seeded duration in the 3–5 second range, then reverse. Initial direction is right/clockwise (`0`).
+2. **Fine reversal**: rotate for a seeded duration in the 0.75–1.25 second range, then reverse. Initial direction is right/clockwise.
+3. **Stop + rotation**: stop for 0.5 seconds, rotate for a seeded 0.75–1.25 seconds, and reverse direction on every rotation cycle. Initial rotation direction is right/clockwise.
+4. **One-direction acceleration/deceleration**: alternate between configured low and high absolute speed values. Defaults are low 40, high 80, interval 1 second. One low-to-high transition counts as one cycle; after the configured cycle count (default 4), reverse direction. Direction is selectable. Stepped switching is the default; a smooth-transition ON/OFF option selects smooth interpolation instead. This pattern has low/high speed fields instead of the ordinary single-speed field.
+5. **One-direction constant speed**: rotate continuously at the configured fixed speed in a selectable direction.
+
+The stop definition always has speed 0. Its speed cannot be changed; pattern/rest controls are disabled or omitted for it. Other speed values, including acceleration low/high values, are integers in the application-wide range 1–100. The former normal 30–80 gradient and absolute 20–90 generated-speed limits are removed.
+
+### 24.3 Rest stops
+
+1. Rest behavior is configured by stop duration in seconds and stop count for the whole placement duration. A count of 0 disables scheduled rests.
+2. For count `n`, nominal rest positions divide the placement internally, avoiding the immediate start and end. Each position is jittered by at most ±20% using the seeded random source.
+3. If placement duration cannot fit the requested rests while leaving usable active intervals, rests are packed into the available range and the effective count is reduced as needed. This behavior is an initial rule to tune after observing generated motion.
+4. Pattern phase and rest scheduling reset at every placement boundary.
+5. Seeded variation remains reproducible. The same audio analysis, placements, definitions, settings, and seed produce the same motion; rerolling the seed changes jittered timings.
+
+### 24.4 Silence behavior
+
+1. By default, a non-stop block stops during detected silence. If its `無音区間も動作` option is ON, it continues during silence.
+2. When silence stops motion, pattern phase and scheduled-rest progress do not advance. When voice activity returns, motion resumes from the paused pattern/rest state rather than jumping ahead by silence duration.
+3. Silence threshold and analysis source settings remain. Analysis source remains combined (default), left only, or right only, and waveform display remains two-lane for stereo.
+4. Remove old motion-generation parameters and behavior for stimulation load, direction-maintenance targets, speed ramps, excitement-based speed modulation, and related stop/movement controls. Unused old functions may be physically deleted; Git history is the recovery path. Do not keep dead code solely for possible restoration.
+
+### 24.5 Built-in defaults and initial layout
+
+Built-in initial values are:
+
+| Definition | Speed | Pattern | Rest |
+|---|---:|---|---|
+| Stop | 0 fixed | none | none |
+| Tease (`焦らし`) | 35 | Long rotation | 2.0 s × 2 |
+| Normal (`通常`) | 50 | Long rotation | 1.0 s × 2 |
+| Climax (`クライマックス`) | 70 | Long rotation | 0.5 s × 2 |
+| Finish (`フィニッシュ`) | 90 | Reverse every 3 s | none |
+
+Finish uses a fixed 3-second reversal interval rather than the long-rotation 3–5 second jitter range unless the user changes its pattern/settings.
+
+Initial placements after loading audio are a user-adjustable sample layout: stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%.
+
+### 24.6 Persistence, settings files, and projects
+
+1. Block definitions persist in browser settings.
+2. A dedicated block-settings file contains block definitions only. Export and import must validate the complete file before applying it.
+3. Import replaces all current definitions after confirmation. If replacement would leave current placements referencing missing definitions, warn the user; if they confirm force application, those placements are replaced with stop while preserving boundaries.
+4. Project JSON embeds the definitions used by its placements so the project remains reproducible even if current browser definitions later change.
+5. Backward compatibility with old project JSON is not required. Old projects may be rejected with a clear error rather than migrated.
+6. CSV export continues to regenerate synchronously from current analysis, placements, definitions, settings, and seed, then validate motion and serialized CSV before download.
+
+### 24.7 Reference CSV conversion
+
+Reference CSV inspection remains read-only first. Conversion through `Sumireで編集する` stays deliberately low-cost and approximate: reuse existing segmentation where practical, map long stops to stop, and map active regions to existing built-in presets by average speed. Conversion does not create new user definitions. Confirmation, Undo, and retaining the reference for comparison remain required.
+
+### 24.8 Validation and tests
+
+Validation must cover definition count, stable IDs, built-in deletion protection, speed range 1–100 except stop 0, acceleration low/high and interval/cycle values, rest duration/count, pattern-specific fields, settings-file shape, project-embedded definitions, and missing-definition handling. Tests must cover definition editing applying to all placements, force deletion replacement, initial layout/defaults, each pattern, silence pause/resume, rest jitter/count reduction, seeded reproducibility, settings replacement, project embedding, and reference conversion mapping.

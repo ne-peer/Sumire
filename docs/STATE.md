@@ -5,18 +5,17 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 15 source-selection follow-up verified
+- Phase: Stage 15 complete; Stages 16–19 specified for adjustable stimulation block definitions
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Await human direction; Stage 15 is the latest specified implementation stage
+- Next task: Stage 16 — stimulation block definition model and persistence
 
 ## Current decisions
 
 - Audio stays local.
 - CSV is UFOSA-compatible, headerless `time,direction,speed`, time unit 100 ms.
-- Normal speed gradient is 30–80; absolute generated limits are 20–90.
-- Minimum direction hold is 1.0 second.
-- Default blocks are 30% tease, 30% normal, 40% finish.
+- Current implemented motion still uses the pre-Stage-16 model. SPEC section 24 supersedes it for Stages 16–19: fixed definition speeds in range 1–100, stop fixed at 0, pattern-based motion, rest duration/count, and per-definition silence behavior.
+- Planned initial layout after Stage 16: stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%.
 - Attachment coefficient is adjusted during playback, not in the generator.
 - Context assist is a future feature.
 - Thresholds are editable through text/number inputs from the MVP.
@@ -24,6 +23,9 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Direction `0` is treated as clockwise/right rotation until real-device checking disproves it.
 - Playback/simulation belongs in the editing screen, not a separate simulator.
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
+- Block definitions are capped at 200; placements are unlimited. Editing a definition applies to all placements using it.
+- Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
+- Design redesign remains postponed until the new block model is implemented and evaluated.
 
 ### 2026-12-24 Stage 15 follow-up: analysis source reaching generated output
 
@@ -695,7 +697,7 @@ Known issues:
 
 ## Next recommended task
 
-No implementation stage is currently specified after Stage 12. Real-track parameter tuning or a separately requested future feature is appropriate next.
+Stage 16 — stimulation block definition model and persistence. Follow SPEC section 24 and IMPLEMENTATION_PLAN Stages 16–19. Do not resume design redesign before the new block model is evaluated.
 
 ## Handoff template
 

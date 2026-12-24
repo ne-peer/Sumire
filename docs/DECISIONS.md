@@ -277,13 +277,26 @@ Real-track generation and export succeeded. The owner requested:
 - Footer follows WhiteRoom's author/version/repository pattern, arranged horizontally for Sumire's wider layout.
 - Logo/favicon are circular; `#dbc6f1` was too low-contrast against white, so the logo background is `#b789e8`.
 
+## 2026-12-24: Adjustable stimulation block definitions
+
+- Real-device testing led to replacing semantic block labels with adjustable stimulation definitions. Editing a definition applies to every placement using it; definitions are capped at 200 while placements are unlimited.
+- Speed is fixed per definition and no longer varies with loudness, excitement, or track progress. Application-wide speed range is 1–100; stop remains fixed at 0. The former 30–80 gradient and 20–90 limits are removed.
+- Patterns are long rotation, fine reversal, stop + rotation, one-direction acceleration/deceleration, and one-direction constant speed. Acceleration uses absolute low/high speeds, stepped switching by default, optional smooth switching, and reverses after a configured number of low-to-high cycles.
+- Rest is specified by stop duration and total stop count across a placement, with seeded jitter up to ±20%. Short placements pack rests and may reduce effective count; this rule needs tuning after observing motion.
+- Silence stops motion by default per definition. `無音区間も動作` can continue through silence. Silence pauses pattern/rest progress rather than consuming it.
+- Former finish becomes climax. New finish defaults to speed 90, fixed 3-second reversal, and no rests. Initial layout is stop/tease/normal/climax at 20% each, then finish 10% and stop 10%, explicitly as a sample for user adjustment.
+- Block-settings files contain definitions only and replace current definitions after confirmation. Project JSON embeds used definitions. Old project backward compatibility is intentionally not required.
+- Reference CSV conversion remains low-cost and approximate, mapping to existing built-in presets by average speed and creating no user definitions.
+- Old stimulation-load, direction-maintenance, speed-ramp, and excitement-speed parameters/functions may be physically deleted; Git history is the recovery path. Silence threshold and analysis source remain.
+- Design redesign is postponed until this block model is implemented and evaluated.
+
 ## Open questions
 
 - Exact Dankelheit CSV file-association rule
 - Priority of non-WAV formats
-- Exact stimulation-load formula and defaults
 - Exact silence threshold defaults
-- Fine-tuning of speed ranges
+- Rest packing/count-reduction behavior in short placements
+- Initial stimulation preset feel after real-device use
 - Asset-level presets
 - Batch processing
 - Context-assist timing

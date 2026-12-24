@@ -475,6 +475,72 @@ Goal: fix the specification bug where only one stereo channel was shown/analyzed
 
 Suggested commit: `fix: show and analyze both stereo channels`
 
+## Stage 16: Stimulation block definition model and persistence
+
+Goal: replace semantic block types with adjustable stimulation definitions at the data-model level while keeping the repository buildable.
+
+- Implement SPEC section 24.1, 24.2, 24.5, and 24.6 data requirements.
+- Add stable-ID block definitions, timeline placements referencing definitions, built-in stop/tease/normal/climax/finish defaults, 200-definition limit, and unlimited placements.
+- Support definition add, duplicate, rename, recolor, reorder, and delete operations in core logic. Built-ins cannot be deleted. Force-deleting an in-use user definition replaces its placements with stop and preserves boundaries.
+- Change initial placements to stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%.
+- Persist definitions in browser settings. Add validated block-settings export/import data logic: definitions only, confirmed full replacement, missing-placement-definition warning/force path replacing affected placements with stop.
+- Embed used definitions in project JSON. Old project JSON backward compatibility is not required; reject unsupported old projects clearly.
+- A temporary adapter may keep the existing UI/motion path buildable during this stage, but do not add new behavior to the old semantic-type model. Mark any adapter for removal by Stage 19.
+- Tests: defaults/layout, definition limit, edit propagation by reference, CRUD/reorder, built-in protection, force deletion, settings validation/replacement, project embedding, old-project rejection.
+
+Checkpoint: core data and persistence represent the new model; existing app still builds; tests/build pass; STATE updated.
+
+Suggested commit: `feat: add stimulation block definitions`
+
+## Stage 17: Pattern motion engine and old-parameter removal
+
+Goal: generate motion solely from block definitions, placements, silence analysis, and seed.
+
+- Implement all five patterns from SPEC section 24.2, including fixed speed, selectable direction where required, acceleration low/high/interval/cycle count, stepped default, and smooth-transition option.
+- Implement rest duration/count scheduling with internal nominal positions, seeded jitter up to ±20%, boundary reset, and packing/count reduction for short placements.
+- Implement per-definition silence behavior. Default stops in silence; `無音区間も動作` continues. Silence pauses pattern/rest progress and resumes from the paused state.
+- Keep silence threshold, analysis source, stereo lanes, seeded reproducibility, and reroll. Remove stimulation-load, direction-maintenance, speed-ramp, excitement-speed, and related old movement/stop parameters and dead functions. Git history is the recovery path.
+- Change application-wide generated speed validation to 1–100, with stop fixed at 0. Update statistics, simulation lookup, synchronous CSV export validation, and reference conversion mapping to built-in presets by average speed without creating user definitions.
+- Tests: every pattern, finish fixed 3-second reversal/no rest, acceleration counting and stepped/smooth output, silence pause/resume and continue option, rest jitter/reduction, boundary reset, same-seed reproducibility, speed limits, reference conversion.
+
+Checkpoint: generated motion and CSV follow SPEC section 24; old motion parameters are gone; tests/build pass; STATE updated.
+
+Suggested commit: `feat: generate motion from block patterns`
+
+## Stage 18: Block definition editor and settings-file UI
+
+Goal: make the new definition model fully editable in the GUI.
+
+- Replace semantic block-type selection with a definition selector showing color and name, usable with up to 200 definitions.
+- Add definition editor for name, color, pattern, pattern-specific speed/direction/acceleration fields, rest duration/count, and `無音区間も動作`. Stop speed remains fixed 0 with irrelevant controls disabled or omitted.
+- Add user-definition create, duplicate, delete, and reorder controls. Editing a definition updates all placements, waveform labels/colors, statistics, simulation, and export immediately.
+- Warn before deleting an in-use definition or importing a settings file that would orphan placements. Confirmed force paths replace affected placements with stop and preserve boundaries; Undo restores prior state where practical.
+- Add block-settings file export/import UI with confirmation before full replacement and clear validation errors.
+- Preserve waveform viewport, integrated blocks, playback/simulation, reference CSV workflow, unified intake, and existing editing operations.
+- Browser-check definition editing propagation, 200-definition selector usability, force deletion, settings import/export, acceleration stepped/smooth option, and silence option.
+- Tests/build pass; README and STATE updated.
+
+Checkpoint: users can manage and apply definitions without editing files manually.
+
+Suggested commit: `feat: add block definition editor`
+
+## Stage 19: Integration acceptance and cleanup
+
+Goal: verify the new block model as one workflow and remove transitional code.
+
+- Remove temporary adapters and any remaining old semantic block-type, stimulation-load, direction-maintenance, speed-ramp, excitement-speed, or obsolete settings code.
+- Full tests and production build.
+- Browser-check audio load initial layout, definition editing, placement assignment, playback/simulation, silence behavior, rest scheduling, seed reroll, settings export/import, project save/load with embedded definitions, reference CSV conversion, and synchronous CSV export.
+- Verify old project JSON is rejected clearly and does not corrupt current state.
+- Update Japanese README for definitions, patterns, rests, silence option, settings files, defaults, and initial layout.
+- Record remaining tuning questions in STATE, especially rest packing/count reduction and initial preset feel after real-device use.
+- Do not resume design redesign in this stage.
+
+Checkpoint: complete edit-listen-simulate-export workflow uses only the new block model; README matches behavior; tests/build pass.
+
+Suggested commit: `refactor: complete stimulation block model`
+
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -508,5 +574,9 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 10 acceptance/documentation: Gemini Helium, Medium thinking.
 - Stage 11 GUI refinement/branding: routine GUI model; escalate only for layout or dropdown issues.
 - Stage 12 reference CSV/conversion: stronger GUI/logic model; escalate for conversion segmentation issues.
+- Stage 16 block definition model/persistence: stronger logic model; escalate for data-model or validation issues.
+- Stage 17 pattern motion engine: stronger logic model, High thinking for timing/silence invariants.
+- Stage 18 definition editor UI: routine GUI model; escalate for selector/editor state issues.
+- Stage 19 acceptance/cleanup: routine model; escalate only for integration failures.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.
