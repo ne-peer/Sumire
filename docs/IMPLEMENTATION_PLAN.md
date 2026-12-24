@@ -516,8 +516,9 @@ Goal: make the new definition model fully editable in the GUI.
 - Add user-definition create, duplicate, delete, and reorder controls. Editing a definition updates all placements, waveform labels/colors, statistics, simulation, and export immediately.
 - Warn before deleting an in-use definition or importing a settings file that would orphan placements. Confirmed force paths replace affected placements with stop and preserve boundaries; Undo restores prior state where practical.
 - Add block-settings file export/import UI with confirmation before full replacement and clear validation errors.
+- Add random placement: multi-select definitions as an equal-probability pool, placement length in seconds (default 15), whole-waveform replacement after confirmation, final remainder as a shorter placement, Undo, redraw on repeated execution, no consecutive duplicate by default, allow-duplicates option, and disabled state when fewer than two definitions are selected. Placement randomness is separate from motion-seed jitter.
 - Preserve waveform viewport, integrated blocks, playback/simulation, reference CSV workflow, unified intake, and existing editing operations.
-- Browser-check definition editing propagation, 200-definition selector usability, force deletion, settings import/export, acceleration stepped/smooth option, and silence option.
+- Browser-check definition editing propagation, 200-definition selector usability, force deletion, settings import/export, acceleration stepped/smooth option, silence option, and random placement redraw/duplicate option/remainder/Undo.
 - Tests/build pass; README and STATE updated.
 
 Checkpoint: users can manage and apply definitions without editing files manually.

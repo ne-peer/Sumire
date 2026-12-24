@@ -289,6 +289,7 @@ Real-track generation and export succeeded. The owner requested:
 - Reference CSV conversion remains low-cost and approximate, mapping to existing built-in presets by average speed and creating no user definitions.
 - Old stimulation-load, direction-maintenance, speed-ramp, and excitement-speed parameters/functions may be physically deleted; Git history is the recovery path. Silence threshold and analysis source remain.
 - Design redesign is postponed until this block model is implemented and evaluated.
+- Random placement was added to Stage 18 for quickly producing a complete CSV layout: equal-probability multi-selected definitions, configurable placement length defaulting to 15 seconds, whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default with an allow-duplicates option, disabled below two selections, and redraw on repeated execution.
 
 ## Open questions
 

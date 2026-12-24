@@ -779,3 +779,17 @@ Reference CSV inspection remains read-only first. Conversion through `Sumireで�
 ### 24.8 Validation and tests
 
 Validation must cover definition count, stable IDs, built-in deletion protection, speed range 1–100 except stop 0, acceleration low/high and interval/cycle values, rest duration/count, pattern-specific fields, settings-file shape, project-embedded definitions, and missing-definition handling. Tests must cover definition editing applying to all placements, force deletion replacement, initial layout/defaults, each pattern, silence pause/resume, rest jitter/count reduction, seeded reproducibility, settings replacement, project embedding, and reference conversion mapping.
+
+
+### 24.9 Random placement
+
+Random placement is a quick way to produce a complete editable layout.
+
+1. The user selects multiple block definitions as the draw pool. Selection uses equal probability with no weights.
+2. The user sets one placement length in seconds; default is 15 seconds.
+3. Executing random placement replaces placements across the whole waveform after confirmation. Undo restores the previous placements.
+4. The final remainder shorter than the configured length remains as one shorter placement; do not redistribute the whole track to equal lengths.
+5. By default, the same definition is not drawn consecutively. An allow-duplicates option permits consecutive draws of the same definition.
+6. Random placement is disabled when fewer than two definitions are selected.
+7. Pressing the action again redraws the whole layout. Placement randomness is separate from motion-seed jitter so redraws do not require changing the motion seed.
+8. Tests cover equal-pool selection behavior at the logic level, no-consecutive default, duplicate-allowed option, disabled state below two selections, configured length, final remainder, whole-track replacement, and Undo.

@@ -161,6 +161,7 @@ Do not share real audio-work names or private content externally unless necessar
 - Former finish becomes climax; new finish defaults to speed 90, fixed 3-second reversal, and no rests.
 - Old project backward compatibility is not required. Reference conversion remains low-cost mapping to built-in presets.
 - Change category: specification / planned breaking model change.
+- Added random placement to Stage 18: equal draw from multiple definitions, 15-second default placement length, no consecutive duplicate by default, duplicate-allowed option, whole-track replacement with Undo, and redraw.
 
 ### 2026-12-23 Stage 12
 
