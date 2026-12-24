@@ -576,6 +576,22 @@ Checkpoint: the light theme matches the approved pale-violet direction and the c
 Suggested commit: `style: apply pale-violet light theme`
 
 
+## Stage 22: Direction-colored generated speed curve
+
+Goal: show rotation direction directly on the generated speed curve without making long-track rendering heavy.
+
+- Aggregate left-active, right-active, mixed-direction, and stopped states per displayed pixel column together with existing minimum/maximum speed.
+- Color left-only columns green, right-only columns red, mixed active-direction columns dark yellow, and stopped-only columns gray or pale orange, matching SPEC section 26 and the playback meter.
+- Batch contiguous columns by color class; do not stroke one canvas path per frame or direction change.
+- Replace the orange generated fill with a neutral translucent fill and update the legend.
+- Preserve pink reference CSV solid/dashed behavior and all generation/playback/export behavior.
+- Add focused tests for pixel-column classification and update docs/STATE.md.
+- Browser-check zoomed-in reversals, zoomed-out mixed columns, stopped sections, reference overlay, and long-track responsiveness.
+
+Checkpoint: direction is readable from the generated curve and rendering remains responsive on long tracks.
+
+Suggested commit: `feat: color speed curve by rotation direction`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -615,5 +631,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 19 acceptance/cleanup: routine model; escalate only for integration failures.
 - Stage 20 random placement length range: routine GUI/logic model; escalate only for state synchronization issues.
 - Stage 21 light theme: stronger GUI model; escalate for canvas/theme-token or interaction regressions.
+- Stage 22 direction-colored curve: routine GUI/logic model; escalate for canvas performance issues.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

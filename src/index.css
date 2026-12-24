@@ -261,8 +261,25 @@ body {
   vertical-align: middle;
 }
 
-.legend-item--speed::before {
-  background: #ea580c;
+.legend-item--generated::before {
+  background: rgba(155, 126, 183, 0.35);
+  border: 1px solid #b9a5c9;
+}
+
+.legend-item--left::before {
+  background: #16a34a;
+}
+
+.legend-item--right::before {
+  background: #dc2626;
+}
+
+.legend-item--mixed::before {
+  background: #a16207;
+}
+
+.legend-item--stopped::before {
+  background: #a8a29e;
 }
 
 .legend-item--reference::before {

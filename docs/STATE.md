@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 21 complete; no further implementation stage specified
+- Phase: Stage 22 complete; no further implementation stage specified
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Real-device tuning and owner feedback
+- Next task: Real-device tuning and owner visual feedback
 
 ## Current decisions
 
@@ -25,8 +25,54 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 - Block definitions are capped at 200; placements are unlimited. Editing a definition applies to all placements using it.
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
+- Generated speed curve direction colors approved: left green, right red, mixed pixel columns dark yellow, stopped gray/pale orange, reference pink unchanged; aggregate per pixel column for performance.
 - Design direction approved: pale-violet light theme only regardless of OS preference; no dark theme or switch. Preserve vertical workflow order and regroup only where spacious; keep block table/settings/output/statistics. Serif Sumire wordmark, pill primary actions, near-square editing controls, no dark blue or novelty clipped buttons. Optimize block colors and contrast for light surfaces without rewriting user-defined colors.
 - Stage 18 includes random placement: equal draw from multiple selected definitions, placement length range in whole seconds (default minimum 5, maximum 20; equal bounds are fixed length; editing one bound past the other automatically moves the other bound to match), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+
+### 2026-12-24 Stage 22: Direction-colored generated speed curve
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Added per-pixel-column aggregation of left, right, mixed, and stopped generated-motion states.
+  - Colored left-only columns green (`#16A34A`), right-only red (`#DC2626`), mixed active columns dark yellow (`#A16207`), and stopped-only columns gray (`#A8A29E`).
+  - Replaced the orange generated fill with a neutral translucent pale-violet fill.
+  - Batched contiguous canvas segments by direction class instead of rendering per-frame color paths.
+  - Updated the waveform legend for left, right, mixed, stopped, and pink reference semantics.
+  - Added focused unit coverage for left-only, right-only, mixed, stopped-only, active-plus-stopped, and contiguous batching.
+- Files changed:
+  - Added `src/ui/speedCurveColumn.ts` and tests
+  - Updated `src/ui/Waveform.tsx`, `src/index.css`, and `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser smoke check with a synthetic WAV and reference CSV
+- Test results:
+  - `npm test`: passed — 13 test files, 99 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser: the generated legend showed left/green, right/red, mixed/dark-yellow, and stopped/gray; narrow-width layout remained without overflow; reference CSV loaded in its pink read-only solid-curve mode.
+- Known issues:
+  - Browser playback automation was unavailable for real device/audio playback in this environment.
+  - Zoomed reversals and zoomed-out mixed columns should receive a final visual check on a real motion-heavy track.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Real-device motion visual/tactile tuning and owner feedback.
+
+#### 2026-12-24 Stage 22 follow-up: generated-curve continuity
+
+- Root cause:
+  - The pixel aggregation only observed trace samples that fell directly inside a column. Sparse 100 ms samples could leave visible columns empty at high zoom, and 1–2 px direction alternation could become fragmented or dashed at intermediate zoom.
+- Fix:
+  - Added hold-preceding trace aggregation for every viewport pixel column, with nearest available trace clamping at both viewport edges.
+  - Aggregated minimum/maximum speed and left/right active flags in O(width + trace) work.
+  - Merged 1–2 px direction runs into surrounding or mixed classes.
+  - Added adjacent-run overlap, round joins/caps, and continuous neutral envelope coverage.
+- Test coverage:
+  - Sparse high-zoom samples, alternating 1–2 px runs, mixed/separated transitions, and continuous column coverage.
+- Browser check:
+  - Verified high zoom, intermediate zoom, full-track legend, stopped sections, narrow layout, and pink reference overlay.
+- Known issues:
+  - Real-device reversal timing and direction feel still require owner/device checking.
 
 ### 2026-12-24 Stage 21: Pale-violet light theme
 

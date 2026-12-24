@@ -7,6 +7,12 @@ import type { MotionEvent } from "../motion/types";
 import type { BlockDefinition } from "../blocks/definitions";
 import { formatTime, readableTextColor } from "./format";
 import {
+  aggregateHeldSpeedCurveColumns,
+  batchSpeedCurveRuns,
+  mergeShortSpeedCurveRuns,
+  type SpeedCurveDirectionClass,
+} from "./speedCurveColumn";
+import {
   centerViewportOnTime,
   followViewport,
   getReferenceCurveVisibility,
@@ -444,7 +450,6 @@ export function Waveform({
     const peakColor = "rgba(119, 87, 154, 0.35)";
     const rmsColor = "rgba(91, 61, 125, 0.85)";
     const vadColor = "rgba(22, 163, 74, 0.35)";
-    const speedLineColor = "#ea580c";
     const referenceLineColor = "#c23f72";
     const selectionFill = "rgba(220, 38, 38, 0.18)";
     const selectionStroke = "#dc2626";
@@ -618,31 +623,28 @@ export function Waveform({
     }
 
     if (referenceStyle.generated && frameTrace.length > 0) {
+      const coverage = aggregateHeldSpeedCurveColumns(
+        frameTrace.map((trace) => ({
+          timeSec: trace.timeSec,
+          renderedSpeed: trace.renderedSpeed,
+          direction: trace.direction,
+        })),
+        width,
+        viewport.startSec,
+        viewport.endSec,
+      );
       const maxSpeedPerCol = new Float32Array(width);
       const minSpeedPerCol = new Float32Array(width);
       const colHasData = new Uint8Array(width);
-      for (const trace of frameTrace) {
-        if (
-          trace.timeSec < viewport.startSec ||
-          trace.timeSec > viewport.endSec
-        ) {
-          continue;
-        }
-        const x = Math.max(
-          0,
-          Math.min(width - 1, Math.floor(xForTime(trace.timeSec))),
-        );
-        if (!colHasData[x]) {
-          minSpeedPerCol[x] = trace.renderedSpeed;
-          maxSpeedPerCol[x] = trace.renderedSpeed;
-          colHasData[x] = 1;
-        } else {
-          minSpeedPerCol[x] = Math.min(minSpeedPerCol[x], trace.renderedSpeed);
-          maxSpeedPerCol[x] = Math.max(maxSpeedPerCol[x], trace.renderedSpeed);
-        }
+      for (let x = 0; x < width; x += 1) {
+        const column = coverage[x];
+        if (!column?.hasData) continue;
+        maxSpeedPerCol[x] = column.maxSpeed;
+        minSpeedPerCol[x] = column.minSpeed;
+        colHasData[x] = 1;
       }
 
-      ctx.fillStyle = "rgba(234, 88, 12, 0.12)";
+      ctx.fillStyle = "rgba(155, 126, 183, 0.12)";
       ctx.beginPath();
       let startedUpper = false;
       for (let x = 0; x < width; x += 1) {
@@ -662,21 +664,46 @@ export function Waveform({
       ctx.closePath();
       ctx.fill();
 
-      ctx.strokeStyle = speedLineColor;
-      ctx.lineWidth = 1.6;
-      ctx.beginPath();
-      let started = false;
+      const columnClasses = new Array<SpeedCurveDirectionClass>(width).fill("stopped");
       for (let x = 0; x < width; x += 1) {
-        if (!colHasData[x]) continue;
-        const y = speedY(maxSpeedPerCol[x], SPEED_MAX);
-        if (!started) {
-          ctx.moveTo(x, y);
-          started = true;
-        } else {
-          ctx.lineTo(x, y);
-        }
+        const column = coverage[x];
+        if (!column?.hasData) continue;
+        if (column.leftActive && column.rightActive) columnClasses[x] = "mixed";
+        else if (column.leftActive) columnClasses[x] = "left";
+        else if (column.rightActive) columnClasses[x] = "right";
+        else columnClasses[x] = "stopped";
       }
-      ctx.stroke();
+
+      const lineColors: Record<SpeedCurveDirectionClass, string> = {
+        left: "#16A34A",
+        right: "#DC2626",
+        mixed: "#A16207",
+        stopped: "#A8A29E",
+      };
+      const runs = batchSpeedCurveRuns(
+        mergeShortSpeedCurveRuns(columnClasses, 2),
+      );
+      ctx.lineWidth = 2.4;
+      ctx.lineJoin = "round";
+      ctx.lineCap = "round";
+      for (const run of runs) {
+        ctx.strokeStyle = lineColors[run.className];
+        ctx.beginPath();
+        let started = false;
+        const overlapStart = Math.max(0, run.startColumn - 1);
+        const overlapEnd = Math.min(width - 1, run.endColumn + 1);
+        for (let x = overlapStart; x <= overlapEnd; x += 1) {
+          if (!colHasData[x]) continue;
+          const y = speedY(maxSpeedPerCol[x], SPEED_MAX);
+          if (!started) {
+            ctx.moveTo(x, y);
+            started = true;
+          } else {
+            ctx.lineTo(x, y);
+          }
+        }
+        if (started) ctx.stroke();
+      }
     }
 
     ctx.fillStyle = vadColor;
@@ -791,7 +818,15 @@ export function Waveform({
             : "波形（薄: Peak / 濃: RMS）"}
         </span>
         {referenceStyle.generated && (
-          <span className="legend-item legend-item--speed">生成スピード (0–100)</span>
+          <span className="legend-item legend-item--generated">生成スピード (0–100)</span>
+        )}
+        {referenceStyle.generated && (
+          <>
+            <span className="legend-item legend-item--left">左 / 緑</span>
+            <span className="legend-item legend-item--right">右 / 赤</span>
+            <span className="legend-item legend-item--mixed">混合 / 黄</span>
+            <span className="legend-item legend-item--stopped">停止 / 灰</span>
+          </>
         )}
         {referenceEvents && referenceStyle.referenceDashed && (
           <span className="legend-item legend-item--reference legend-item--reference-dashed">

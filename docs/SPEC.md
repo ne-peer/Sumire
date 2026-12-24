@@ -836,7 +836,7 @@ Dark theme starting palette:
 - Bright violet: `#C9A8EF`
 - Pale violet: `#E5D5FA`
 
-Semantic colors remain distinguishable from the violet identity. Generated speed remains orange, reference CSV remains pink, errors remain red, and valid/success states remain green or another clearly non-error treatment. Optimize built-in block colors, borders, labels, selection, and text contrast for the light theme. Preserve user-defined colors as stored; do not silently rewrite them, but ensure labels and selection remain readable against light surfaces.
+Semantic colors remain distinguishable from the violet identity. Generated speed uses direction colors from section 26, reference CSV remains pink, errors remain red, and valid/success states remain green or another clearly non-error treatment. Optimize built-in block colors, borders, labels, selection, and text contrast for the light theme. Preserve user-defined colors as stored; do not silently rewrite them, but ensure labels and selection remain readable against light surfaces.
 
 ### 25.3 Controls and layout
 
@@ -856,4 +856,24 @@ Semantic colors remain distinguishable from the violet identity. Generated speed
 - Check empty, loaded, playing, selected-range, reference-CSV, error, disabled, and 200-definition states.
 - Check desktop and narrow layouts, keyboard focus, dropdown menus, block-table resizing, overview frame dragging, waveform zoom/pan, definition editing, random placement, settings import/export, project restore, and CSV export.
 - Run the full test suite and production build. Browser screenshots or equivalent visual checks must cover the light theme before completion.
+
+## 26. Direction-colored generated speed curve
+
+The generated speed curve encodes rotation direction by color, matching the playback meter: counterclockwise/left rotation is green and clockwise/right rotation is red. Direction `0` remains clockwise/right and direction `1` remains counterclockwise/left until real-device checking disproves that mapping.
+
+- Aggregate direction together with minimum/maximum speed for each displayed pixel column. Do not stroke one path per audio/motion frame.
+- A column containing only active left rotation uses green, starting from `#16A34A`.
+- A column containing only active right rotation uses red, starting from `#DC2626`.
+- A zoomed-out column containing both active directions uses dark yellow, starting from `#A16207`, indicating that direction changes are denser than the display resolution.
+- A column with no active motion uses gray or pale orange for stopped speed. If a column contains both active motion and stopping, its active/mixed direction color takes precedence while the existing minimum-speed envelope continues to show the stop.
+- Batch contiguous columns by color class where practical. Rendering cost must scale with canvas width and existing frame aggregation, not with the number of direction changes.
+- Replace the orange generated-curve fill with a neutral pale-violet or gray translucent fill so it does not imply a third direction.
+- Update the legend to identify left/green, right/red, mixed/dark-yellow, and stopped/gray-or-pale-orange without making the legend dominate the editor.
+- Reference CSV remains pink: solid in read-only inspection and dashed after conversion. Direction coloring applies only to the generated curve.
+- This is presentation only and must not change motion generation, playback simulation values, project/settings data, or CSV export.
+- The curve must remain visually continuous at every zoom level. Fill pixel columns between motion-trace samples by holding the preceding rendered speed/direction until the next sample, and clamp viewport edges to the nearest available trace where appropriate. Empty columns inside the covered range must not create gaps.
+- Direction coloring is intentionally approximate at display resolution. Smooth or merge very short color runs (about 1–2 px) into the surrounding/mixed class so alternating reversals do not become an unreadable red/green dashed line. Prefer a continuous rounded line over exact per-pixel direction fidelity.
+- Draw adjacent color runs with slight overlap and round line joins/caps. A one-column run must still be visible and connected to neighboring segments.
+- Acceptance includes very-high-zoom sparse-sample views and intermediate zoom where mixed and separated direction columns coexist; neither may show disappearing or dashed generated curves.
+- Tests or focused logic checks cover left-only, right-only, mixed-direction, stopped-only, and active-plus-stopped pixel columns. Browser-check zoomed-in reversals, zoomed-out mixed columns, reference overlay, and long-track rendering responsiveness.
 
