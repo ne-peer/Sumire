@@ -5,17 +5,17 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 16 complete; Stage 17 pattern motion engine next
+- Phase: Stage 17 complete; Stage 18 block definition editor next
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 17 — pattern motion engine and old-parameter removal
+- Next task: Stage 18 — block definition editor, settings-file UI, and random placement
 
 ## Current decisions
 
 - Audio stays local.
 - CSV is UFOSA-compatible, headerless `time,direction,speed`, time unit 100 ms.
-- Current implemented motion still uses the pre-Stage-16 model. SPEC section 24 supersedes it for Stages 16–19: fixed definition speeds in range 1–100, stop fixed at 0, pattern-based motion, rest duration/count, and per-definition silence behavior.
-- Planned initial layout after Stage 16: stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%.
+- Pattern motion from SPEC section 24 is implemented in Stage 17: fixed definition speeds in range 1–100, stop fixed at 0, pattern-based motion, rest duration/count, and per-definition silence behavior.
+- Initial layout: stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%.
 - Attachment coefficient is adjusted during playback, not in the generator.
 - Context assist is a future feature.
 - Thresholds are editable through text/number inputs from the MVP.
@@ -26,6 +26,33 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Block definitions are capped at 200; placements are unlimited. Editing a definition applies to all placements using it.
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
 - Design redesign remains postponed until the new block model is implemented and evaluated.
+- Stage 18 includes random placement: equal draw from multiple selected definitions, placement length in seconds (default 15), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+
+### 2026-12-24 Stage 17: Pattern motion engine
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Replaced the old excitement/load/ramp/direction motion pipeline with deterministic pattern generation from placements and block definitions.
+  - Implemented long rotation, fine reversal, stop + rotation, acceleration/deceleration, and constant-speed patterns.
+  - Implemented scheduled rests with ±20% jitter, packing/count reduction, placement-boundary reset, and per-definition silence pause/continue behavior.
+  - Preserved the built-in finish fixed 3-second reversal interval; finish has no scheduled rest.
+  - Changed generated speed validation to 0 or 1–100 and updated export/simulation/statistics compatibility.
+  - Removed obsolete stimulation-load, direction-maintenance, ramp, excitement-speed, and old settings fields/functions.
+- Files changed:
+  - Rewrote `src/motion/renderMotion.ts`
+  - Deleted old motion helper modules and updated settings/export/playback/tests
+- Tests run:
+  - `npm test`
+  - `npm run build`
+- Test results:
+  - `npm test`: passed — 12 test files, 90 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+- Known issues:
+  - Stage 18 UI still uses temporary semantic-type/`definitionId` compatibility; the adapter remains marked for removal by Stage 19.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Implement Stage 18 — block definition editor and settings-file UI.
 
 ### 2026-12-24 Stage 16: Stimulation block definition model and persistence
 

@@ -65,16 +65,16 @@ describe("validateMotionEvents & validateCsvText", () => {
     expect(result.errors.map((e) => e.code)).toContain("INVALID_DIRECTION");
   });
 
-  it("rejects speed values outside 0 or 20..90", () => {
+  it("rejects speed values outside 0 or 1..100", () => {
     const low = validateMotionEvents([
-      { time100ms: 10, direction: 0, speed: 19 },
+      { time100ms: 10, direction: 0, speed: -1 },
       { time100ms: 30, direction: 0, speed: 0 },
     ]);
     expect(low.valid).toBe(false);
     expect(low.errors.map((e) => e.code)).toContain("INVALID_SPEED");
 
     const high = validateMotionEvents([
-      { time100ms: 10, direction: 0, speed: 91 },
+      { time100ms: 10, direction: 0, speed: 101 },
       { time100ms: 30, direction: 0, speed: 0 },
     ]);
     expect(high.valid).toBe(false);

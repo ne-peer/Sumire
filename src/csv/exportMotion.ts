@@ -3,6 +3,7 @@ import { validateBlocks } from "../blocks/editBlocks";
 import type { Block } from "../blocks/types";
 import { generateMotion } from "../motion/renderMotion";
 import type { GeneratorSettings } from "../project/types";
+import type { BlockDefinition } from "../blocks/definitions";
 import { validateGeneratorSettings } from "../project/types";
 import { serializeCsv } from "./serializeCsv";
 import { validateCsvText } from "./validateCsv";
@@ -16,6 +17,7 @@ export function prepareCsvExport(params: {
   analysis: AudioAnalysisResult;
   blocks: readonly Block[];
   settings: GeneratorSettings;
+  definitions?: readonly BlockDefinition[];
 }): PrepareCsvExportResult {
   const { analysis, blocks, settings } = params;
   const blockErrors = validateBlocks([...blocks], analysis.durationSec);
@@ -32,6 +34,7 @@ export function prepareCsvExport(params: {
     blocks,
     settings,
     durationSec: analysis.durationSec,
+    definitions: params.definitions,
   });
   if (!regenerated.validation.valid) {
     return {
@@ -48,7 +51,7 @@ export function prepareCsvExport(params: {
   });
   const textValidation = validateCsvText(csvText, {
     durationSec: analysis.durationSec,
-    minDirectionHoldSec: Math.max(1.0, settings.minDirectionHoldSec),
+    minDirectionHoldSec: 1,
   });
   if (!textValidation.valid) {
     return {

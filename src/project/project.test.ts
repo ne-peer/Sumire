@@ -3,7 +3,6 @@ import {
   DEFAULT_SETTINGS,
   parsePersistedGeneratorSettings,
   validateGeneratorSettings,
-  type GeneratorSettings,
 } from "./types";
 import { parseProjectJson, serializeProject } from "./serializeProject";
 import { createDefaultBlocks } from "../blocks/defaultBlocks";
@@ -186,20 +185,14 @@ describe("generator settings validation", () => {
     });
   });
 
-  it("reports unsafe direction, speed, and timing values", () => {
-    const unsafe: GeneratorSettings = {
+  it("removes obsolete motion settings and accepts the reduced settings model", () => {
+    expect(validateGeneratorSettings(DEFAULT_SETTINGS)).toEqual([]);
+    expect(validateGeneratorSettings({
       ...DEFAULT_SETTINGS,
-      minDirectionHoldSec: 0.5,
-      absoluteSpeedMin: 95,
-      absoluteSpeedMax: 10,
-      normalSpeedMin: 80,
-      normalSpeedMax: 30,
-      rampIntervalSec: 0,
-      forcedRestDurationSec: 0.1,
-    };
-
-    const warnings = validateGeneratorSettings(unsafe);
-    expect(warnings.length).toBeGreaterThanOrEqual(7);
+      analysisSource: "combined",
+      silenceThresholdDb: null,
+      motionSeed: 42,
+    })).toEqual([]);
   });
 
   it("allows an automatic silence threshold and reports an out-of-range override", () => {
@@ -240,8 +233,6 @@ describe("persisted settings validation", () => {
         const sourceSettings = {
           ...DEFAULT_SETTINGS,
           analysisSource,
-          gapHangoverSec: 0,
-          silenceStopDurationSec: 0.5,
         };
         const persistedSettings = parsePersistedGeneratorSettings(
           JSON.stringify(sourceSettings),

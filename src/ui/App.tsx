@@ -191,13 +191,11 @@ export function App() {
     return analyzeAudioFrames(rawAudio, {
       analysisSource: settings.analysisSource,
       silenceThresholdDb: settings.silenceThresholdDb,
-      gapHangoverSec: settings.gapHangoverSec,
     });
   }, [
     rawAudio,
     settings.analysisSource,
     settings.silenceThresholdDb,
-    settings.gapHangoverSec,
   ]);
 
   const motion = useMemo(() => {
@@ -207,10 +205,11 @@ export function App() {
     return generateMotion({
       frames: analysis.frames,
       blocks: motionInputs.blocks,
+      definitions: blockDefinitions,
       settings: motionInputs.settings,
       durationSec: analysis.durationSec,
     });
-  }, [analysis, motionInputs.blocks, motionInputs.settings]);
+  }, [analysis, motionInputs.blocks, motionInputs.settings, blockDefinitions]);
 
   const currentMotion = useMemo(() => {
     if (simulationSource === "reference" && reference) {
@@ -527,6 +526,7 @@ export function App() {
       analysis,
       blocks,
       settings,
+      definitions: blockDefinitions,
     });
     if (!prepared.csvText) {
       setExportMessage(prepared.errors.join("\n"));

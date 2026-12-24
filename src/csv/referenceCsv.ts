@@ -220,7 +220,13 @@ export function convertReferenceToBlocks(
       return median(speeds);
     })();
     const type: BlockType =
-      medianSpeed <= 45 ? "tease" : medianSpeed <= 60 ? "normal" : "finish";
+      medianSpeed <= 45
+        ? "tease"
+        : medianSpeed <= 60
+          ? "normal"
+          : medianSpeed <= 75
+            ? "climax"
+            : "finish";
     for (let frame = start; frame < Math.min(end, duration100ms); frame += 1) {
       labels[frame] = type;
     }

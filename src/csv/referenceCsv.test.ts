@@ -35,7 +35,7 @@ describe("reference CSV", () => {
 
   it("converts long stops, active levels, and merges short rests/full duration", () => {
     const parsed = parseReferenceCsv(
-      "0,0,0\n50,0,35\n80,0,55\n120,1,75\n170,0,0\n220,0,40\n",
+      "0,0,0\n50,0,35\n80,0,55\n120,1,85\n170,0,0\n220,0,40\n",
       "reference.csv",
       25,
     );

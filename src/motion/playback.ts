@@ -6,7 +6,7 @@ export interface CurrentMotionState {
   direction: 0 | 1;
   signedSpeed: number;
   block: Block | null;
-  restReason: "none" | "stop-block" | "silence" | "stimulation-load";
+  restReason: "none" | "stop-block" | "silence" | "scheduled-rest";
   isStopped: boolean;
 }
 

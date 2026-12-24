@@ -157,15 +157,12 @@ describe("selectMainChannel and analyzeAudioFrames", () => {
     const raw = await parseWavBlobIncrementally(wavBlob);
     const combined = analyzeAudioFrames(raw, {
       analysisSource: "combined",
-      gapHangoverSec: 0,
     });
     const left = analyzeAudioFrames(raw, {
       analysisSource: "left",
-      gapHangoverSec: 0,
     });
     const right = analyzeAudioFrames(raw, {
       analysisSource: "right",
-      gapHangoverSec: 0,
     });
 
     expect(left.frames[7].voiceActive).toBe(true);
@@ -186,11 +183,9 @@ describe("selectMainChannel and analyzeAudioFrames", () => {
     };
     const leftWithRightSignal = analyzeAudioFrames(raw, {
       analysisSource: "left",
-      gapHangoverSec: 0,
     });
     const leftWithMutedRight = analyzeAudioFrames(rightMutedRaw, {
       analysisSource: "left",
-      gapHangoverSec: 0,
     });
     expect(leftWithRightSignal.frames.map((frame) => [
       frame.mainRms,

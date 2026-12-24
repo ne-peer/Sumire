@@ -13,7 +13,6 @@ describe("playback helpers", () => {
         postRestTargetSpeed: 40,
         renderedSpeed: 40,
         direction: 0,
-        stimulationLoad: 1,
         restReason: "none",
       },
       {
@@ -23,8 +22,7 @@ describe("playback helpers", () => {
         postRestTargetSpeed: 0,
         renderedSpeed: 0,
         direction: 1,
-        stimulationLoad: 50,
-        restReason: "stimulation-load",
+        restReason: "scheduled-rest",
       },
     ];
     const blocks = createDefaultBlocks(100);
@@ -39,7 +37,7 @@ describe("playback helpers", () => {
       speed: 0,
       signedSpeed: 0,
       isStopped: true,
-      restReason: "stimulation-load",
+      restReason: "scheduled-rest",
     });
   });
 

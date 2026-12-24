@@ -82,7 +82,7 @@ export function analyzeAudioFrames(
   settings: Partial<
     Pick<
       GeneratorSettings,
-      "analysisSource" | "silenceThresholdDb" | "gapHangoverSec"
+      "analysisSource" | "silenceThresholdDb"
     >
   > & { mainChannel?: MainChannelMode } = {},
 ): AudioAnalysisResult {
@@ -106,7 +106,7 @@ export function analyzeAudioFrames(
 
   const vadOptions = {
     silenceThresholdDb: settings.silenceThresholdDb ?? null,
-    gapHangoverSec: settings.gapHangoverSec ?? 1.0,
+    gapHangoverSec: 0.4,
   };
   const vad = detectVoiceActivity(mainRmsValues, vadOptions);
   const leftVad =
