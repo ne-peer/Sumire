@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 22 complete; no further implementation stage specified
+- Phase: Stage 23 complete; no further implementation stage specified
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Real-device tuning and owner visual feedback
+- Next task: Real-device tuning and owner feedback
 
 ## Current decisions
 
@@ -25,9 +25,33 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 - Block definitions are capped at 200; placements are unlimited. Editing a definition applies to all placements using it.
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
+- Stage 23 approved: right-aligned definition file actions with primary export, drag reorder without up/down buttons, built-in full reset, rest frequency 0–100, reversal frequency 0–10 on all non-stop patterns, per-definition jitter toggles, four-pattern consolidation, legacy migration.
 - Generated speed curve direction colors approved: left green, right red, mixed pixel columns dark yellow, stopped gray/pale orange, reference pink unchanged; aggregate per pixel column for performance.
 - Design direction approved: pale-violet light theme only regardless of OS preference; no dark theme or switch. Preserve vertical workflow order and regroup only where spacious; keep block table/settings/output/statistics. Serif Sumire wordmark, pill primary actions, near-square editing controls, no dark blue or novelty clipped buttons. Optimize block colors and contrast for light surfaces without rewriting user-defined colors.
 - Stage 18 includes random placement: equal draw from multiple selected definitions, placement length range in whole seconds (default minimum 5, maximum 20; equal bounds are fixed length; editing one bound past the other automatically moves the other bound to match), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+
+### 2026-12-24 Stage 23: Definition editor usability and frequency controls
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Right-aligned definition file actions; export uses the primary pill and import remains secondary.
+  - Replaced up/down buttons with drag-handle reordering and a visible drop indicator.
+  - Added confirmed built-in reset and added rest/reversal frequency and jitter controls.
+  - Consolidated legacy long/fine patterns to reversal and migrated legacy count/interval fields.
+  - Updated built-in defaults and motion/rest scheduling to use frequency controls.
+- Tests run:
+  - `npm test`
+  - `npm run build`
+- Test results:
+  - `npm test`: passed — 13 test files, 107 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser smoke: confirmed drag handles, frequency hints, built-in reset, 200-definition narrow layout, and right-aligned file-action area.
+- Known issues:
+  - Browser drag/drop, reset, narrow layout, and 200-definition interaction require final smoke validation.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Real-device tuning and owner feedback.
 
 ### 2026-12-24 Stage 22: Direction-colored generated speed curve
 

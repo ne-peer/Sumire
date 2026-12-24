@@ -592,6 +592,24 @@ Checkpoint: direction is readable from the generated curve and rendering remains
 
 Suggested commit: `feat: color speed curve by rotation direction`
 
+## Stage 23: Definition editor usability and frequency controls
+
+Goal: make definition management easier to find and replace count/fixed-interval controls with intuitive frequency controls.
+
+- Right-align definition-file actions; export is the primary violet pill. Preserve existing import/export behavior.
+- Add drag-handle definition reordering with drop indicator; remove up/down buttons.
+- Add confirmed built-in-only reset of name, color, and all values inside the selected definition editor.
+- Replace rest count with rest frequency 0–100 and per-definition rest-jitter toggle, following SPEC section 27 safety caps.
+- Consolidate long/fine reversal into reversal; add reversal frequency 0–10 and per-definition reversal-jitter toggle to reversal, stop-plus-rotation, acceleration, and constant patterns.
+- Remove acceleration cycle-count reversal; preserve speed phase across direction reversal.
+- Migrate browser-persisted, definition-file, and project-embedded legacy definitions; write only new format.
+- Update built-in defaults, frequency interval hints, README, and docs/STATE.md.
+- Add migration/motion/UI-logic tests and browser-check drag reorder, reset, file actions, frequency controls, and narrow layout.
+
+Checkpoint: existing definitions survive migration, frequency controls behave safely on short placements, and definition management is discoverable without up/down buttons.
+
+Suggested commit: `feat: add frequency controls to block definitions`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -632,5 +650,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 20 random placement length range: routine GUI/logic model; escalate only for state synchronization issues.
 - Stage 21 light theme: stronger GUI model; escalate for canvas/theme-token or interaction regressions.
 - Stage 22 direction-colored curve: routine GUI/logic model; escalate for canvas performance issues.
+- Stage 23 frequency controls: stronger logic/GUI model; escalate for migration or motion-timer regressions.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

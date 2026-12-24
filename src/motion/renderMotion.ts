@@ -11,6 +11,10 @@ import { calculateMotionStats, type MotionStats } from "../csv/stats";
 import { validateMotionEvents, type CsvValidationResult } from "../csv/validateCsv";
 import type { GeneratorSettings } from "../project/types";
 import { createSeededRandom } from "./seededRandom";
+import {
+  deriveScheduledRestCount,
+  reversalIntervalSec,
+} from "../blocks/definitions";
 import type { Direction, MotionEvent } from "./types";
 
 export type MotionRestReason =
@@ -62,22 +66,24 @@ function fallbackDefinition(block: Block, definitions: readonly BlockDefinition[
 
 function nominalRestPositions(
   placementDurationSec: number,
-  restCount: number,
+  restFrequency: number,
   restDurationSec: number,
+  restJitterEnabled: boolean,
   seed: number,
 ): number[] {
-  const usableDuration = placementDurationSec - restDurationSec;
-  if (usableDuration <= 0.1 || restCount <= 0) return [];
-  const maximumByCount = Math.max(
-    0,
-    Math.floor((placementDurationSec - 0.2) / Math.max(restDurationSec, 0.1)) - 1,
+  if (restFrequency <= 0 || placementDurationSec <= restDurationSec) return [];
+  const count = deriveScheduledRestCount(
+    placementDurationSec,
+    restFrequency,
+    restDurationSec,
   );
-  const effectiveCount = Math.min(restCount, maximumByCount);
-  if (effectiveCount <= 0) return [];
+  if (placementDurationSec < 6 || count <= 0) return [];
   const rng = createSeededRandom(seed);
-  return Array.from({ length: effectiveCount }, (_, index) => {
-    const nominal = placementDurationSec * (index + 1) / (effectiveCount + 1);
-    const jitter = rng.range(-0.2, 0.2) * placementDurationSec;
+  return Array.from({ length: count }, (_, index) => {
+    const nominal = placementDurationSec * (index + 1) / (count + 1);
+    const jitter = restJitterEnabled
+      ? rng.range(-0.2, 0.2) * placementDurationSec
+      : 0;
     return Math.max(
       restDurationSec / 2,
       Math.min(placementDurationSec - restDurationSec / 2, nominal + jitter),
@@ -143,8 +149,9 @@ export function generateMotion(input: GenerateMotionInput): GenerateMotionResult
 
     const restPositions = nominalRestPositions(
       block.endSec - block.startSec,
-      definition.restCount,
+      definition.restFrequency,
       definition.restDurationSec,
+      definition.restJitterEnabled,
       (settings.motionSeed ^ ((blockIndex + 1) * 0x9e3779b1)) >>> 0,
     );
     let activeElapsedSec = 0;
@@ -155,18 +162,27 @@ export function generateMotion(input: GenerateMotionInput): GenerateMotionResult
     let nextPatternChangeSec = 3;
     let stopCycleRemainingSec = 0;
     let accelerationElapsedSec = 0;
-    let accelerationCycleCount = 0;
     let constantSpeed = clampSpeed(definition.speed);
 
     const pattern: BlockPattern = definition.pattern;
-    if (pattern === "long_rotation") {
-      nextPatternChangeSec = rng.range(3, 5);
-    } else if (pattern === "fine_reversal") {
-      nextPatternChangeSec =
-        definition.fixedReversalIntervalSec !== null
-          ? definition.fixedReversalIntervalSec
-          : rng.range(0.75, 1.25);
-    } else if (pattern === "stop_rotation") {
+    if (pattern === "reversal" || pattern === "stop_rotation") {
+      direction = 0;
+      const nominal = pattern === "stop_rotation" &&
+        definition.reversalFrequency === 0
+        ? 10
+        : reversalIntervalSec(definition.reversalFrequency);
+      nextPatternChangeSec = nominal > 0 && definition.reversalJitterEnabled
+        ? Math.max(0.75, nominal * rng.range(0.8, 1.2))
+        : nominal;
+    }
+    if (pattern === "acceleration" || pattern === "constant") {
+      const nominal = reversalIntervalSec(definition.reversalFrequency);
+      nextPatternChangeSec = nominal > 0 && definition.reversalJitterEnabled
+        ? Math.max(0.75, nominal * rng.range(0.8, 1.2))
+        : nominal;
+      direction = definition.direction === "left" ? 1 : 0;
+    }
+    if (pattern === "stop_rotation") {
       stopCycleRemainingSec = 0.5;
     } else if (pattern === "acceleration") {
       direction = definition.direction === "left" ? 1 : 0;
@@ -225,22 +241,15 @@ export function generateMotion(input: GenerateMotionInput): GenerateMotionResult
       }
 
       let speed = constantSpeed;
-      if (pattern === "long_rotation") {
-        if (patternPhaseSec + EPSILON >= nextPatternChangeSec) {
+      if (pattern === "reversal") {
+        if (definition.reversalFrequency > 0 &&
+            patternPhaseSec + EPSILON >= nextPatternChangeSec) {
           patternPhaseSec = 0;
           direction = direction === 0 ? 1 : 0;
-          nextPatternChangeSec = rng.range(3, 5);
-        }
-        speed = clampSpeed(definition.speed);
-      } else if (pattern === "fine_reversal") {
-        if (patternPhaseSec + EPSILON >= nextPatternChangeSec) {
-          patternPhaseSec = 0;
-          direction = direction === 0 ? 1 : 0;
-          if (definition.fixedReversalIntervalSec !== null) {
-            nextPatternChangeSec = definition.fixedReversalIntervalSec;
-          } else {
-            nextPatternChangeSec = rng.range(0.75, 1.25);
-          }
+          const nominal = reversalIntervalSec(definition.reversalFrequency);
+          nextPatternChangeSec = nominal > 0 && definition.reversalJitterEnabled
+            ? Math.max(0.75, nominal * rng.range(0.8, 1.2))
+            : nominal;
         }
         speed = clampSpeed(definition.speed);
       } else if (pattern === "stop_rotation") {
@@ -250,8 +259,13 @@ export function generateMotion(input: GenerateMotionInput): GenerateMotionResult
           restReasons[frameIndex] = "scheduled-rest";
         } else {
           speed = clampSpeed(definition.speed);
-          if (patternPhaseSec + EPSILON >=
-              (direction === 0 ? 0.75 : 0.75)) {
+          if (definition.reversalFrequency === 0 &&
+              patternPhaseSec + EPSILON >= 10) {
+            patternPhaseSec = 0;
+            direction = direction === 0 ? 1 : 0;
+            stopCycleRemainingSec = 0.5;
+          } else if (definition.reversalFrequency > 0 &&
+              patternPhaseSec + EPSILON >= nextPatternChangeSec) {
             patternPhaseSec = 0;
             direction = direction === 0 ? 1 : 0;
             stopCycleRemainingSec = 0.5;
@@ -276,18 +290,26 @@ export function generateMotion(input: GenerateMotionInput): GenerateMotionResult
           const ascending = Math.floor(accelerationElapsedSec / interval) % 2 === 0;
           speed = ascending ? low : high;
         }
-        const completedIntervals = Math.floor(accelerationElapsedSec / interval);
-        if (completedIntervals > accelerationCycleCount &&
-            completedIntervals % 2 === 0) {
-          accelerationCycleCount = completedIntervals;
-        }
-        if (completedIntervals >= definition.accelerationCycleCount * 2) {
-          accelerationElapsedSec = 0;
-          accelerationCycleCount = 0;
+        if (definition.reversalFrequency > 0 &&
+            patternPhaseSec + EPSILON >= nextPatternChangeSec) {
+          patternPhaseSec = 0;
           direction = direction === 0 ? 1 : 0;
+          const nominal = reversalIntervalSec(definition.reversalFrequency);
+          nextPatternChangeSec = nominal > 0 && definition.reversalJitterEnabled
+            ? Math.max(0.75, nominal * rng.range(0.8, 1.2))
+            : nominal;
         }
       } else if (pattern === "constant") {
         speed = clampSpeed(definition.speed);
+        if (definition.reversalFrequency > 0 &&
+            patternPhaseSec + EPSILON >= nextPatternChangeSec) {
+          patternPhaseSec = 0;
+          direction = direction === 0 ? 1 : 0;
+          const nominal = reversalIntervalSec(definition.reversalFrequency);
+          nextPatternChangeSec = nominal > 0 && definition.reversalJitterEnabled
+            ? Math.max(0.75, nominal * rng.range(0.8, 1.2))
+            : nominal;
+        }
       }
 
       speeds[frameIndex] = speed;

@@ -20,6 +20,11 @@ import {
   canUseRandomPlacement,
   correctRandomPlacementRange,
   createRandomPlacements,
+  deriveScheduledRestCount,
+  migrateBlockDefinitionLegacy,
+  restIntervalSec,
+  resetBuiltInDefinition,
+  reversalIntervalSec,
   updateBlockDefinition,
   validateBlockDefinitions,
 } from "./definitions";
@@ -54,6 +59,76 @@ describe("createDefaultBlocks", () => {
       expect(blocks.length).toBeGreaterThan(0);
       expect(validateBlocks(blocks, duration)).toEqual([]);
     }
+  });
+});
+
+describe("Stage 23 frequency and migration", () => {
+  it("maps rest and reversal frequencies to approximate intervals", () => {
+    expect(restIntervalSec(1)).toBeCloseTo(120, 0);
+    expect(restIntervalSec(25)).toBeGreaterThan(45);
+    expect(restIntervalSec(25)).toBeLessThan(55);
+    expect(restIntervalSec(50)).toBeGreaterThan(15);
+    expect(restIntervalSec(50)).toBeLessThan(23);
+    expect(restIntervalSec(75)).toBeGreaterThan(7);
+    expect(restIntervalSec(75)).toBeLessThan(8.5);
+    expect(restIntervalSec(100)).toBeCloseTo(3, 0);
+    expect(reversalIntervalSec(1)).toBeCloseTo(10, 1);
+    expect(reversalIntervalSec(5)).toBeCloseTo(3.2, 1);
+    expect(reversalIntervalSec(10)).toBeCloseTo(0.75, 2);
+  });
+
+  it("caps short-placement scheduled rests and derives frequency counts", () => {
+    expect(deriveScheduledRestCount(5, 100, 2)).toBe(0);
+    expect(deriveScheduledRestCount(10, 100, 2)).toBeLessThanOrEqual(1);
+    expect(deriveScheduledRestCount(60, 50, 1)).toBeLessThanOrEqual(
+      Math.floor(60 * 0.3),
+    );
+  });
+
+  it("migrates legacy patterns, rest counts, and jitter defaults", () => {
+    const migrated = migrateBlockDefinitionLegacy({
+      id: "legacy",
+      name: "Legacy",
+      color: "#123456",
+      builtIn: false,
+      speed: 50,
+      pattern: "fine_reversal",
+      restDurationSec: 1,
+      restCount: 2,
+      silenceMoves: false,
+      lowSpeed: 40,
+      highSpeed: 80,
+      accelerationIntervalSec: 1,
+      accelerationCycleCount: 4,
+      direction: "right",
+      smoothAcceleration: false,
+      fixedReversalIntervalSec: null,
+    });
+    expect(migrated).toMatchObject({
+      pattern: "reversal",
+      reversalFrequency: 9,
+      restFrequency: 35,
+      restJitterEnabled: true,
+      reversalJitterEnabled: true,
+    });
+  });
+
+  it("resets only the built-in definition and preserves order", () => {
+    const definitions = [...BUILTIN_BLOCK_DEFINITIONS];
+    const edited = definitions.map((definition) =>
+      definition.id === "builtin-normal"
+        ? { ...definition, name: "Edited", speed: 99, restFrequency: 80 }
+        : definition,
+    );
+    const reset = resetBuiltInDefinition(edited, "builtin-normal");
+    expect(reset.map((definition) => definition.id)).toEqual(
+      edited.map((definition) => definition.id),
+    );
+    expect(reset[2]).toMatchObject({
+      name: "通常",
+      speed: 50,
+      restFrequency: 35,
+    });
   });
 });
 

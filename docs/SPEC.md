@@ -877,3 +877,65 @@ The generated speed curve encodes rotation direction by color, matching the play
 - Acceptance includes very-high-zoom sparse-sample views and intermediate zoom where mixed and separated direction columns coexist; neither may show disappearing or dashed generated curves.
 - Tests or focused logic checks cover left-only, right-only, mixed-direction, stopped-only, and active-plus-stopped pixel columns. Browser-check zoomed-in reversals, zoomed-out mixed columns, reference overlay, and long-track rendering responsiveness.
 
+## 27. Definition editor usability and frequency controls
+
+This section supersedes conflicting pattern, rest-count, fixed-reversal-interval, acceleration-cycle, and definition-editor requirements in earlier sections.
+
+### 27.1 Definition file actions and ordering
+
+- Keep existing definition-file export/import behavior, confirmation, missing-placement handling, and browser persistence.
+- Right-align the definition-file actions in the definition editor area. Export uses the primary violet pill style; import remains secondary.
+- Reorder definitions by drag and drop using a visible drag handle. Show the prospective drop position. Remove the up/down reorder buttons.
+- Dragging must not trigger definition selection accidentally. Persist the resulting order. Reordering does not change placements, random-placement pool selection, or definition IDs.
+
+### 27.2 Built-in reset
+
+- Only built-in definitions show a small reset-to-default button inside the selected definition editor.
+- Confirm before resetting. Reset name, color, speed/pattern values, frequencies, jitter toggles, silence behavior, and all other definition fields to the current built-in defaults.
+- Do not change definition order or placements. User definitions have no reset button.
+
+### 27.3 Rest frequency
+
+- Replace rest count with integer `restFrequency` from 0 through 100. Zero disables scheduled rests.
+- Map frequency logarithmically to a nominal rest-start interval: frequency 1 is about 120 seconds, 25 about 49 seconds, 50 about 19 seconds, 75 about 7.6 seconds, and 100 about 3 seconds.
+- Derive the scheduled rest count from each placement duration and nominal interval. Rest duration remains a separate seconds field.
+- Safety caps override the nominal interval: total scheduled-rest time is at most 30% of the placement, at least about 3 seconds of active motion remains between scheduled rests where placement duration permits, and rests avoid placement start/end edges. A short placement at frequency 100 must not remain stopped.
+- Show an approximate interval hint beside the field. Frequency 0 displays no scheduled rests.
+- `restJitterEnabled` is stored per definition and defaults on. When on, seeded jitter moves rest positions by up to about ±20% within safety constraints. When off, rests use equal nominal positions. Seed reroll affects only enabled jitter.
+
+### 27.4 Patterns and reversal frequency
+
+- Consolidate long rotation and fine reversal into one `reversal` pattern. The four non-stop patterns are reversal, stop-plus-rotation, acceleration, and constant speed.
+- Add integer `reversalFrequency` from 0 through 10 to every non-stop definition, including acceleration and constant speed.
+- Frequency 0 means no direction reversal. Frequencies 1 through 10 map logarithmically to nominal reversal intervals from about 10 seconds through about 0.75 seconds: 1≈10s, 3≈5.6s, 5≈3.2s, 7≈1.8s, 9≈1s, 10≈0.75s.
+- Show an approximate interval hint beside the field.
+- `reversalJitterEnabled` is stored per definition and defaults on. When on, each interval uses seeded jitter up to about ±20%, clamped to at least about 0.75 seconds. When off, intervals are exact nominal values. Seed reroll affects only enabled jitter.
+- Reversal and stop-plus-rotation start clockwise/right. Acceleration and constant speed retain selectable start direction.
+- Stop-plus-rotation inserts a 0.5-second stop between rotation segments. At reversal frequency 0 it still stops, using about 10-second same-direction rotation segments. At frequencies 1–10, segment duration follows reversal frequency and direction alternates after each stop.
+- Acceleration no longer uses cycle count to reverse. Direction follows reversal frequency; low/high speed phase continues across reversal without resetting. Frequency 0 keeps the selected direction.
+- Constant speed follows reversal frequency; frequency 0 keeps the selected direction.
+- Placement boundaries reset pattern, rest, and reversal timers. Silence stopping and scheduled rests pause pattern/reversal timers; motion resumes from the paused state.
+
+### 27.5 Built-in defaults
+
+- Tease: speed 35, reversal pattern, reversal frequency 3, rest duration 2s, rest frequency 20.
+- Normal: speed 50, reversal pattern, reversal frequency 4, rest duration 1s, rest frequency 35.
+- Climax: speed 70, reversal pattern, reversal frequency 5, rest duration 0.5s, rest frequency 50.
+- Finish: speed 90, reversal pattern, reversal frequency 5, rest frequency 0.
+- Both jitter toggles default on. Existing name/color/silence defaults remain unless reset behavior above applies.
+
+### 27.6 Migration and validation
+
+- Migrate existing browser-persisted definitions, definition files, and project-embedded definitions instead of discarding them. Write only the new format after migration.
+- Pattern migration: long rotation → reversal frequency 4; fine reversal → reversal frequency 9; stop-plus-rotation → reversal frequency 9 unless a fixed interval gives a nearer value; acceleration/constant retain pattern and direction.
+- A legacy fixed reversal interval maps to the nearest reversal frequency. Legacy acceleration cycle count maps from its former reversal period (`accelerationIntervalSec × accelerationCycleCount × 2`) to the nearest reversal frequency.
+- Legacy rest count maps 0→0, 1→20, 2→35, 3→50, 4→65, 5 or more→80.
+- Missing legacy jitter toggles default on.
+- Validate integer frequency ranges and boolean jitter fields. Invalid imported/persisted data must not silently corrupt current definitions.
+- Remove obsolete rest-count, fixed-reversal-interval, and acceleration-cycle fields from new serialized data and editor UI after migration support is in place.
+
+### 27.7 Acceptance
+
+- Tests cover frequency mappings, short-placement rest caps, jitter on/off determinism, all four patterns, stop-plus-rotation frequency 0, acceleration phase continuity across reversal, constant-speed reversal, built-in reset, drag reorder logic where practical, and legacy migration from browser/settings/project shapes.
+- Browser-check right-aligned file actions, primary export button, drag reorder/drop indicator, reset confirmation, frequency hints, and editor layout at desktop/narrow widths.
+

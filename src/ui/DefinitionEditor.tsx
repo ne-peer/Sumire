@@ -5,6 +5,8 @@ import {
   canUseRandomPlacement,
   correctRandomPlacementRange,
   parseBlockSettingsFile,
+  restIntervalSec,
+  reversalIntervalSec,
   type BlockDefinition,
   type BlockPattern,
   type BlockDirection,
@@ -19,6 +21,7 @@ interface DefinitionEditorProps {
   onDuplicate: (definitionId: string) => void;
   onDelete: (definitionId: string) => void;
   onReorder: (fromIndex: number, toIndex: number) => void;
+  onReset: (definitionId: string) => void;
   onImport: (definitions: BlockDefinition[]) => void;
   onExport: () => void;
   onRandomPlacement: (
@@ -38,6 +41,7 @@ export function DefinitionEditor({
   onDuplicate,
   onDelete,
   onReorder,
+  onReset,
   onImport,
   onExport,
   onRandomPlacement,
@@ -50,6 +54,8 @@ export function DefinitionEditor({
   const [maxPlacementLength, setMaxPlacementLength] = useState("20");
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
+  const [dragFromIndex, setDragFromIndex] = useState<number | null>(null);
+  const [dropIndex, setDropIndex] = useState<number | null>(null);
 
   const selected = useMemo(
     () => definitions.find((definition) => definition.id === selectedId) ?? definitions[0],
@@ -101,8 +107,39 @@ export function DefinitionEditor({
           {definitions.map((definition, index) => (
             <div
               key={definition.id}
-              className={`definition-row${selected.id === definition.id ? " definition-row--selected" : ""}`}
+              onDragOver={(event) => {
+                event.preventDefault();
+                setDropIndex(index);
+              }}
+              onDrop={(event) => {
+                event.preventDefault();
+                if (dragFromIndex !== null && dragFromIndex !== index) {
+                  onReorder(dragFromIndex, index);
+                }
+                setDragFromIndex(null);
+                setDropIndex(null);
+              }}
+              className={`definition-row${selected.id === definition.id ? " definition-row--selected" : ""}${dropIndex === index ? " definition-row--drop-target" : ""}`}
+              draggable={false}
             >
+              <button
+                type="button"
+                className="definition-drag-handle"
+                draggable
+                aria-label={`${definition.name} をドラッグして並べ替え`}
+                onDragStart={(event) => {
+                  event.stopPropagation();
+                  setDragFromIndex(index);
+                  event.dataTransfer.effectAllowed = "move";
+                }}
+                onDragEnd={() => {
+                  setDragFromIndex(null);
+                  setDropIndex(null);
+                }}
+                onClick={(event) => event.stopPropagation()}
+              >
+                ⋮⋮
+              </button>
               <button
                 type="button"
                 className="definition-row__select"
@@ -114,24 +151,6 @@ export function DefinitionEditor({
                   aria-hidden="true"
                 />
                 <span>{definition.name}</span>
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`${definition.name} を上へ`}
-                disabled={index === 0}
-                onClick={() => onReorder(index, index - 1)}
-              >
-                ↑
-              </button>
-              <button
-                type="button"
-                className="icon-button"
-                aria-label={`${definition.name} を下へ`}
-                disabled={index === definitions.length - 1}
-                onClick={() => onReorder(index, index + 1)}
-              >
-                ↓
               </button>
             </div>
           ))}
@@ -172,8 +191,7 @@ export function DefinitionEditor({
                     update({ pattern: event.target.value as BlockPattern })
                   }
                 >
-                  <option value="long_rotation">長回転</option>
-                  <option value="fine_reversal">細かい反転</option>
+                  <option value="reversal">反転回転</option>
                   <option value="stop_rotation">停止 + 回転</option>
                   <option value="acceleration">加速/減速（片方向）</option>
                   <option value="constant">一定速度（片方向）</option>
@@ -189,14 +207,6 @@ export function DefinitionEditor({
                   <label>高速
                     <input type="number" min="1" max="100" value={selected.highSpeed}
                       onChange={(event) => update({ highSpeed: Number(event.target.value) })} />
-                  </label>
-                  <label>間隔（秒）
-                    <input type="number" min="0.1" step="0.1" value={selected.accelerationIntervalSec}
-                      onChange={(event) => update({ accelerationIntervalSec: Number(event.target.value) })} />
-                  </label>
-                  <label>サイクル数
-                    <input type="number" min="1" max="1000" value={selected.accelerationCycleCount}
-                      onChange={(event) => update({ accelerationCycleCount: Number(event.target.value) })} />
                   </label>
                   <label>方向
                     <select value={selected.direction}
@@ -232,28 +242,34 @@ export function DefinitionEditor({
                 </label>
               )}
 
-              {selected.pattern !== "acceleration" && selected.pattern !== "constant" && (
-                <label>固定反転間隔（秒・任意）
-                  <input type="number" min="0.1" step="0.1"
-                    value={selected.fixedReversalIntervalSec ?? ""}
-                    disabled={selected.id !== "builtin-finish"}
-                    onChange={(event) =>
-                      update({
-                        fixedReversalIntervalSec:
-                          event.target.value === "" ? null : Number(event.target.value),
-                      })
-                    }
-                  />
-                </label>
-              )}
+              <label>
+                反転頻度 (0–10)
+                <input type="number" min="0" max="10" step="1" value={selected.reversalFrequency}
+                  onChange={(event) => update({ reversalFrequency: Number(event.target.value) })} />
+                <small>目安: 約 {reversalIntervalHint(selected.reversalFrequency)}</small>
+              </label>
+              <label className="definition-checkbox">
+                <input type="checkbox" checked={selected.reversalJitterEnabled}
+                  onChange={(event) => update({ reversalJitterEnabled: event.target.checked })} />
+                反転の揺らぎ
+              </label>
 
               <label>休止時間（秒）
                 <input type="number" min="0" step="0.1" value={selected.restDurationSec}
                   onChange={(event) => update({ restDurationSec: Number(event.target.value) })} />
               </label>
-              <label>休止回数
-                <input type="number" min="0" max="1000" value={selected.restCount}
-                  onChange={(event) => update({ restCount: Number(event.target.value) })} />
+              <label>
+                休止頻度 (0–100)
+                <input type="number" min="0" max="100" step="1" value={selected.restFrequency}
+                  onChange={(event) => update({ restFrequency: Number(event.target.value) })} />
+                <small>{selected.restFrequency === 0
+                  ? "休止なし"
+                  : `目安: 約 ${restIntervalHint(selected.restFrequency)} ごとに休止`}</small>
+              </label>
+              <label className="definition-checkbox">
+                <input type="checkbox" checked={selected.restJitterEnabled}
+                  onChange={(event) => update({ restJitterEnabled: event.target.checked })} />
+                休止の揺らぎ
               </label>
               <label className="definition-checkbox">
                 <input type="checkbox" checked={selected.silenceMoves}
@@ -264,6 +280,19 @@ export function DefinitionEditor({
           )}
 
           <div className="definition-actions">
+            {selected.builtIn && (
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  if (window.confirm("この組み込み定義を既定値へリセットしますか？配置は変更されません。")) {
+                    onReset(selected.id);
+                  }
+                }}
+              >
+               既定値に戻す
+              </button>
+            )}
             <button type="button" className="secondary-button" onClick={() => onDuplicate(selected.id)}>
               複製
             </button>
@@ -280,7 +309,7 @@ export function DefinitionEditor({
       </div>
 
       <div className="definition-file-actions">
-        <button type="button" className="secondary-button" onClick={onExport}>
+        <button type="button" className="primary-button" onClick={onExport}>
           定義ファイルを書き出す
         </button>
         <label className="secondary-button definition-import-button">
@@ -389,6 +418,16 @@ export function DefinitionEditor({
       </div>
     </section>
   );
+}
+
+function restIntervalHint(frequency: number): string {
+  const interval = restIntervalSec(frequency);
+  return interval <= 0 ? "休止なし" : `${interval.toFixed(interval >= 10 ? 0 : 1)}秒`;
+}
+
+function reversalIntervalHint(frequency: number): string {
+  const interval = reversalIntervalSec(frequency);
+  return frequency === 0 ? "反転なし" : `${interval.toFixed(interval < 10 ? 2 : 1)}秒`;
 }
 
 function formatDuration(durationSec: number): string {

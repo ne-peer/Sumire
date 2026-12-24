@@ -2,6 +2,7 @@ import { validateBlocks } from "../blocks/editBlocks";
 import type { Block } from "../blocks/types";
 import {
   replaceMissingPlacementsWithStop,
+  migrateBlockDefinitionLegacy,
   validateBlockDefinitions,
   type BlockDefinition,
 } from "../blocks/definitions";
@@ -91,11 +92,20 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
   if (!Array.isArray(value.definitions)) {
     return { project: null, errors: ["definitions は配列である必要があります。"] };
   }
-  const definitionErrors = validateBlockDefinitions(value.definitions);
+  const migratedDefinitions: BlockDefinition[] = [];
+  const migrationErrors: string[] = [];
+  for (let i = 0; i < value.definitions.length; i += 1) {
+    const migrated = migrateBlockDefinitionLegacy(value.definitions[i]);
+    if (!migrated) migrationErrors.push(`definitions[${i}] の形式が不正です。`);
+    else migratedDefinitions.push(migrated);
+  }
+  const definitionErrors = migrationErrors.length > 0
+    ? migrationErrors
+    : validateBlockDefinitions(migratedDefinitions);
   if (definitionErrors.length > 0) {
     return { project: null, errors: ["definitions が不正です。", ...definitionErrors] };
   }
-  const definitions = (value.definitions as BlockDefinition[]).map((definition) => ({ ...definition }));
+  const definitions = migratedDefinitions;
   const definitionIds = new Set(definitions.map((definition) => definition.id));
   const missingIds = new Set(
     blocks

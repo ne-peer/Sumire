@@ -1,6 +1,5 @@
 export type BlockPattern =
-  | "long_rotation"
-  | "fine_reversal"
+  | "reversal"
   | "stop_rotation"
   | "acceleration"
   | "constant";
@@ -15,15 +14,16 @@ export interface BlockDefinition {
   speed: number;
   pattern: BlockPattern;
   restDurationSec: number;
-  restCount: number;
+  restFrequency: number;
+  restJitterEnabled: boolean;
+  reversalFrequency: number;
+  reversalJitterEnabled: boolean;
   silenceMoves: boolean;
   lowSpeed: number;
   highSpeed: number;
   accelerationIntervalSec: number;
-  accelerationCycleCount: number;
   direction: BlockDirection;
   smoothAcceleration: boolean;
-  fixedReversalIntervalSec: number | null;
 }
 
 export interface BlockSettingsFile {
@@ -46,15 +46,16 @@ const stopDefinition: BlockDefinition = {
   speed: 0,
   pattern: "constant",
   restDurationSec: 0,
-  restCount: 0,
+  restFrequency: 0,
+  restJitterEnabled: true,
+  reversalFrequency: 0,
+  reversalJitterEnabled: true,
   silenceMoves: false,
   lowSpeed: 0,
   highSpeed: 0,
   accelerationIntervalSec: 1,
-  accelerationCycleCount: 4,
   direction: "right",
   smoothAcceleration: false,
-  fixedReversalIntervalSec: null,
 };
 
 export const BUILTIN_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
@@ -65,17 +66,18 @@ export const BUILTIN_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
     color: "#F2C8A8",
     builtIn: true,
     speed: 35,
-    pattern: "long_rotation",
+    pattern: "reversal",
     restDurationSec: 2,
-    restCount: 2,
+    restFrequency: 20,
+    restJitterEnabled: true,
+    reversalFrequency: 3,
+    reversalJitterEnabled: true,
     silenceMoves: false,
     lowSpeed: 40,
     highSpeed: 80,
     accelerationIntervalSec: 1,
-    accelerationCycleCount: 4,
     direction: "right",
     smoothAcceleration: false,
-    fixedReversalIntervalSec: null,
   },
   {
     id: NORMAL_DEFINITION_ID,
@@ -83,17 +85,18 @@ export const BUILTIN_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
     color: "#E8A06F",
     builtIn: true,
     speed: 50,
-    pattern: "long_rotation",
+    pattern: "reversal",
     restDurationSec: 1,
-    restCount: 2,
+    restFrequency: 35,
+    restJitterEnabled: true,
+    reversalFrequency: 4,
+    reversalJitterEnabled: true,
     silenceMoves: false,
     lowSpeed: 40,
     highSpeed: 80,
     accelerationIntervalSec: 1,
-    accelerationCycleCount: 4,
     direction: "right",
     smoothAcceleration: false,
-    fixedReversalIntervalSec: null,
   },
   {
     id: CLIMAX_DEFINITION_ID,
@@ -101,17 +104,18 @@ export const BUILTIN_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
     color: "#D98B75",
     builtIn: true,
     speed: 70,
-    pattern: "long_rotation",
+    pattern: "reversal",
     restDurationSec: 0.5,
-    restCount: 2,
+    restFrequency: 50,
+    restJitterEnabled: true,
+    reversalFrequency: 5,
+    reversalJitterEnabled: true,
     silenceMoves: false,
     lowSpeed: 40,
     highSpeed: 80,
     accelerationIntervalSec: 1,
-    accelerationCycleCount: 4,
     direction: "right",
     smoothAcceleration: false,
-    fixedReversalIntervalSec: null,
   },
   {
     id: FINISH_DEFINITION_ID,
@@ -119,17 +123,18 @@ export const BUILTIN_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
     color: "#C87579",
     builtIn: true,
     speed: 90,
-    pattern: "fine_reversal",
+    pattern: "reversal",
     restDurationSec: 0,
-    restCount: 0,
+    restFrequency: 0,
+    restJitterEnabled: true,
+    reversalFrequency: 5,
+    reversalJitterEnabled: true,
     silenceMoves: false,
     lowSpeed: 40,
     highSpeed: 80,
     accelerationIntervalSec: 1,
-    accelerationCycleCount: 4,
     direction: "right",
     smoothAcceleration: false,
-    fixedReversalIntervalSec: 3,
   },
 ] as const;
 
@@ -175,7 +180,7 @@ export function validateBlockDefinition(
     errors.push("ユーザー定義は停止定義以外は速度 0 にできません。");
   }
 
-  if (!["long_rotation", "fine_reversal", "stop_rotation", "acceleration", "constant"].includes(String(definition.pattern))) {
+  if (!["reversal", "stop_rotation", "acceleration", "constant"].includes(String(definition.pattern))) {
     errors.push("pattern は定義されたパターンのいずれかで指定してください。");
   }
   if (typeof definition.restDurationSec !== "number" ||
@@ -183,8 +188,17 @@ export function validateBlockDefinition(
       definition.restDurationSec < 0) {
     errors.push("休止時間は 0 秒以上で指定してください。");
   }
-  if (!integerInRange(definition.restCount, 0, 1000)) {
-    errors.push("休止回数は 0–1000 の整数で指定してください。");
+  if (!integerInRange(definition.restFrequency, 0, 100)) {
+    errors.push("休止頻度は 0–100 の整数で指定してください。");
+  }
+  if (typeof definition.restJitterEnabled !== "boolean") {
+    errors.push("休止ジッター設定は true または falseで指定してください。");
+  }
+  if (!integerInRange(definition.reversalFrequency, 0, 10)) {
+    errors.push("反転頻度は 0–10 の整数で指定してください。");
+  }
+  if (typeof definition.reversalJitterEnabled !== "boolean") {
+    errors.push("反転ジッター設定は true または falseで指定してください。");
   }
   if (typeof definition.silenceMoves !== "boolean") {
     errors.push("無音区間も動作は true または falseで指定してください。");
@@ -206,20 +220,11 @@ export function validateBlockDefinition(
       definition.accelerationIntervalSec <= 0) {
     errors.push("加速間隔は 0 より大きい値で指定してください。");
   }
-  if (!integerInRange(definition.accelerationCycleCount, 1, 1000)) {
-    errors.push("加速サイクル数は 1–1000 の整数で指定してください。");
-  }
   if (!["right", "left"].includes(String(definition.direction))) {
     errors.push("方向は right / left のいずれかで指定してください。");
   }
   if (typeof definition.smoothAcceleration !== "boolean") {
     errors.push("滑らかな加速設定は true または falseで指定してください。");
-  }
-  if (definition.fixedReversalIntervalSec !== null &&
-      (typeof definition.fixedReversalIntervalSec !== "number" ||
-       !Number.isFinite(definition.fixedReversalIntervalSec) ||
-       definition.fixedReversalIntervalSec <= 0)) {
-    errors.push("固定反転間隔は null または正の秒数で指定してください。");
   }
   return errors;
 }
@@ -255,12 +260,26 @@ export function parseBlockSettingsFile(jsonText: string): { data: BlockSettingsF
   if (!isRecord(value) || value.version !== 1) {
     return { data: null, errors: ["ブロック設定ファイルのバージョンが不正です。"] };
   }
-  const errors = validateBlockDefinitions(value.definitions);
+  if (!Array.isArray(value.definitions)) {
+    return { data: null, errors: ["definitions は配列である必要があります。"] };
+  }
+  const migrated: BlockDefinition[] = [];
+  const errors: string[] = [];
+  for (let i = 0; i < value.definitions.length; i += 1) {
+    const item = migrateBlockDefinitionLegacy(value.definitions[i]);
+    if (!item) {
+      errors.push(`definitions[${i}] の形式が不正です。`);
+    } else {
+      migrated.push(item);
+    }
+  }
+  const validationErrors = validateBlockDefinitions(migrated);
+  errors.push(...validationErrors);
   if (errors.length > 0) return { data: null, errors };
   return {
     data: {
       version: 1,
-      definitions: (value.definitions as BlockDefinition[]).map((definition) => ({ ...definition })),
+      definitions: migrated,
     },
     errors: [],
   };
@@ -299,17 +318,18 @@ export function createUserDefinition(
       color: "#A8A0C8",
       builtIn: false,
       speed: 50,
-      pattern: "long_rotation",
+      pattern: "reversal",
       restDurationSec: 1,
-      restCount: 0,
+      restFrequency: 0,
+      restJitterEnabled: true,
+      reversalFrequency: 4,
+      reversalJitterEnabled: true,
       silenceMoves: false,
       lowSpeed: 40,
       highSpeed: 80,
       accelerationIntervalSec: 1,
-      accelerationCycleCount: 4,
       direction: "right",
       smoothAcceleration: false,
-      fixedReversalIntervalSec: null,
     },
   ];
 }
@@ -360,6 +380,21 @@ export function reorderBlockDefinitions(
   const [moved] = next.splice(fromIndex, 1);
   next.splice(toIndex, 0, moved);
   return next;
+}
+
+export function resetBuiltInDefinition(
+  definitions: readonly BlockDefinition[],
+  definitionId: string,
+): BlockDefinition[] {
+  const replacement = BUILTIN_BLOCK_DEFINITIONS.find(
+    (definition) => definition.id === definitionId,
+  );
+  if (!replacement) return [...definitions];
+  return definitions.map((definition) =>
+    definition.id === definitionId
+      ? { ...replacement }
+      : definition,
+  );
 }
 
 export function deleteBlockDefinition(
@@ -422,6 +457,166 @@ export function getUsedDefinitions(
   return definitions
     .filter((definition) => usedIds.has(definition.id))
     .map((definition) => ({ ...definition }));
+}
+
+export function restIntervalSec(frequency: number): number {
+  if (frequency <= 0) return 0;
+  const clamped = Math.max(1, Math.min(100, frequency));
+  const logMin = Math.log(120);
+  const logMax = Math.log(3);
+  return Math.exp(logMin + ((clamped - 1) / 99) * (logMax - logMin));
+}
+
+export function reversalIntervalSec(frequency: number): number {
+  if (frequency <= 0) return 0;
+  const clamped = Math.max(1, Math.min(10, frequency));
+  const map: Record<number, number> = {
+    1: 10,
+    2: 7.5,
+    3: 5.6,
+    4: 4.5,
+    5: 3.2,
+    6: 2.5,
+    7: 1.8,
+    8: 1.35,
+    9: 1,
+    10: 0.75,
+  };
+  return map[clamped];
+}
+
+export function nearestReversalFrequency(intervalSec: number): number {
+  const sample = [0, 10, 7.5, 5.6, 4.5, 3.2, 2.5, 1.8, 1.35, 1, 0.75];
+  let nearest = 0;
+  let distance = Number.POSITIVE_INFINITY;
+  for (let frequency = 0; frequency <= 10; frequency += 1) {
+    const candidate = sample[frequency];
+    const nextDistance = Math.abs(candidate - intervalSec);
+    if (nextDistance < distance) {
+      distance = nextDistance;
+      nearest = frequency;
+    }
+  }
+  return nearest;
+}
+
+export function restCountToFrequency(count: number): number {
+  if (count <= 0) return 0;
+  if (count === 1) return 20;
+  if (count === 2) return 35;
+  if (count === 3) return 50;
+  if (count === 4) return 65;
+  return 80;
+}
+
+export function deriveScheduledRestCount(
+  placementDurationSec: number,
+  restFrequency: number,
+  restDurationSec: number,
+): number {
+  if (restFrequency <= 0 || placementDurationSec < 6) return 0;
+  const nominal = restIntervalSec(restFrequency);
+  if (nominal <= 0) return 0;
+  const byTime = Math.floor(
+    (placementDurationSec * 0.3) / Math.max(0.1, restDurationSec),
+  );
+  const bySpacing = Math.max(
+    0,
+    Math.floor((placementDurationSec - 3) / Math.max(3, nominal)),
+  );
+  const nominalCount = Math.floor(placementDurationSec / nominal);
+  return Math.min(nominalCount, byTime, bySpacing);
+}
+
+export function migrateBlockDefinitionLegacy(value: unknown): BlockDefinition | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const legacy = value as Record<string, unknown>;
+  if (typeof legacy.id !== "string" || typeof legacy.name !== "string" ||
+      typeof legacy.color !== "string" || typeof legacy.builtIn !== "boolean") {
+    return null;
+  }
+  if (!["reversal", "stop_rotation", "acceleration", "constant"].includes(String(
+    legacy.pattern === "long_rotation" || legacy.pattern === "fine_reversal"
+      ? "reversal"
+      : legacy.pattern,
+  ))) return null;
+
+  let pattern: BlockPattern;
+  let reversalFrequency = 4;
+  if (legacy.pattern === "long_rotation") {
+    pattern = "reversal";
+    reversalFrequency = 4;
+  } else if (legacy.pattern === "fine_reversal") {
+    pattern = "reversal";
+    reversalFrequency = 9;
+  } else if (legacy.pattern === "stop_rotation") {
+    pattern = "stop_rotation";
+    reversalFrequency = 9;
+  } else if (legacy.pattern === "acceleration") {
+    pattern = "acceleration";
+    const interval = typeof legacy.accelerationIntervalSec === "number"
+      ? legacy.accelerationIntervalSec : 1;
+    const cycleCount = typeof legacy.accelerationCycleCount === "number"
+      ? legacy.accelerationCycleCount : 4;
+    reversalFrequency = nearestReversalFrequency(interval * cycleCount * 2);
+  } else if (legacy.pattern === "constant") {
+    pattern = "constant";
+  } else if (legacy.pattern === "reversal") {
+    pattern = "reversal";
+  } else {
+    return null;
+  }
+
+  if (typeof legacy.fixedReversalIntervalSec === "number") {
+    reversalFrequency = nearestReversalFrequency(legacy.fixedReversalIntervalSec);
+  }
+  if (typeof legacy.reversalFrequency === "number") {
+    reversalFrequency = legacy.reversalFrequency;
+  }
+
+  const restFrequency =
+    typeof legacy.restFrequency === "number"
+      ? legacy.restFrequency
+      : restCountToFrequency(
+          typeof legacy.restCount === "number" ? legacy.restCount : 0,
+        );
+  const migrated: BlockDefinition = {
+    id: legacy.id,
+    name: legacy.name,
+    color: legacy.color,
+    builtIn: legacy.builtIn,
+    speed: typeof legacy.speed === "number" ? legacy.speed : 50,
+    pattern,
+    restDurationSec:
+      typeof legacy.restDurationSec === "number" ? legacy.restDurationSec : 0,
+    restFrequency,
+    restJitterEnabled:
+      typeof legacy.restJitterEnabled === "boolean"
+        ? legacy.restJitterEnabled
+        : true,
+    reversalFrequency,
+    reversalJitterEnabled:
+      typeof legacy.reversalJitterEnabled === "boolean"
+        ? legacy.reversalJitterEnabled
+        : true,
+    silenceMoves:
+      typeof legacy.silenceMoves === "boolean" ? legacy.silenceMoves : false,
+    lowSpeed:
+      typeof legacy.lowSpeed === "number" ? legacy.lowSpeed : 40,
+    highSpeed:
+      typeof legacy.highSpeed === "number" ? legacy.highSpeed : 80,
+    accelerationIntervalSec:
+      typeof legacy.accelerationIntervalSec === "number"
+        ? legacy.accelerationIntervalSec
+        : 1,
+    direction:
+      legacy.direction === "left" ? "left" : "right",
+    smoothAcceleration:
+      typeof legacy.smoothAcceleration === "boolean"
+        ? legacy.smoothAcceleration
+        : false,
+  };
+  return validateBlockDefinition(migrated).length === 0 ? migrated : null;
 }
 
 export interface RandomPlacementOptions {
@@ -494,15 +689,16 @@ export function createRandomPlacements(
       speed: 50,
       pattern: "constant",
       restDurationSec: 0,
-      restCount: 0,
+      restFrequency: 0,
+      restJitterEnabled: true,
+      reversalFrequency: 0,
+      reversalJitterEnabled: true,
       silenceMoves: false,
       lowSpeed: 40,
       highSpeed: 80,
       accelerationIntervalSec: 1,
-      accelerationCycleCount: 4,
       direction: "right",
       smoothAcceleration: false,
-      fixedReversalIntervalSec: null,
     });
   }
 

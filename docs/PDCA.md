@@ -214,3 +214,8 @@ Do not share real audio-work names or private content externally unless necessar
 - Added `AGENTS.md` for rotating AI agents.
 - Added `docs/STATE.md` as the handoff record.
 - Decided that implementation is handled by external AI agents and specification/PDCA management is handled by Sumire.
+
+## 2026-12-25: Definition controls feedback
+
+Owner missed the existing definition export/import buttons, requested right alignment and primary export styling, drag-and-drop ordering without up/down buttons, and a small built-in reset button. Rest count felt too literal, so rest frequency 0–100 was adopted with short-placement safety caps. Fixed reversal interval was replaced by reversal frequency 0–10 across all non-stop patterns, including acceleration and constant speed. Jitter toggles are per definition. Validate frequency feel and preset defaults on real device after Stage 23.
+

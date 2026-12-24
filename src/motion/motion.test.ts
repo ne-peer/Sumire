@@ -43,15 +43,16 @@ function definition(
     speed: 50,
     pattern,
     restDurationSec: 0,
-    restCount: 0,
+    restFrequency: 0,
+    restJitterEnabled: true,
+    reversalFrequency: 4,
+    reversalJitterEnabled: true,
     silenceMoves: false,
     lowSpeed: 40,
     highSpeed: 80,
     accelerationIntervalSec: 1,
-    accelerationCycleCount: 4,
     direction: "right",
     smoothAcceleration: false,
-    fixedReversalIntervalSec: null,
     ...overrides,
   };
 }
@@ -60,8 +61,8 @@ describe("Stage 17 pattern motion", () => {
   it("generates fixed stop, long, fine, stop-rotation, acceleration, and constant patterns", () => {
     const definitions = [
       definition("stop-test", "constant", { builtIn: true, speed: 0 }),
-      definition("long", "long_rotation"),
-      definition("fine", "fine_reversal"),
+      definition("long", "reversal"),
+      definition("fine", "reversal", { reversalFrequency: 9 }),
       definition("stop-rotation", "stop_rotation", { speed: 60 }),
       definition("accel", "acceleration"),
       definition("constant", "constant", { speed: 65, direction: "left" }),
@@ -89,7 +90,7 @@ describe("Stage 17 pattern motion", () => {
     expect(result.frameTrace[350].renderedSpeed).toBe(65);
   });
 
-  it("uses finish fixedReversalIntervalSec=3 with no rest or fine jitter", () => {
+  it("uses finish reversal frequency 5 with no rest", () => {
     const defs = cloneBuiltInDefinitions();
     const result = generateMotion({
       frames: frames(60),
@@ -108,9 +109,9 @@ describe("Stage 17 pattern motion", () => {
 
   it("pauses pattern and rest progress during silence and resumes", () => {
     const defs = [
-      definition("test", "long_rotation", {
+      definition("test", "reversal", {
         restDurationSec: 1,
-        restCount: 1,
+        restFrequency: 20,
         speed: 50,
       }),
     ];
@@ -147,7 +148,6 @@ describe("Stage 17 pattern motion", () => {
         lowSpeed: 1,
         highSpeed: 100,
         accelerationIntervalSec: 1,
-        accelerationCycleCount: 4,
         smoothAcceleration,
       })];
       const result = generateMotion({
@@ -167,7 +167,7 @@ describe("Stage 17 pattern motion", () => {
 
   it("is reproducible for the same seed and varies another seed", () => {
     const defs = [
-      definition("long", "long_rotation", { restDurationSec: 1, restCount: 2 }),
+      definition("long", "reversal", { restDurationSec: 1, restFrequency: 35 }),
     ];
     const blocks = [block("b", "long", 0, 20)];
     const runA = generateMotion({

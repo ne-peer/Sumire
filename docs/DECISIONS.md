@@ -301,3 +301,8 @@ Real-track generation and export succeeded. The owner requested:
 - Asset-level presets
 - Batch processing
 - Context-assist timing
+
+## 2026-12-25: Frequency-based definition controls
+
+Rest count and fixed reversal interval were replaced by intuitive frequency controls. Rest frequency 0–100 maps logarithmically from no rests / about 120-second nominal interval to about 3 seconds, with duty and active-gap safety caps. Reversal frequency 0–10 maps from no reversal / about 10 seconds to about 0.75 seconds and applies to reversal, stop-plus-rotation, acceleration, and constant patterns. Long and fine reversal consolidate into one reversal pattern. Rest-position and reversal-interval jitter are separate per-definition toggles, both default on. Definition ordering uses drag and drop without up/down buttons; built-ins can be fully reset after confirmation. Legacy browser/settings/project definitions migrate to the new fields.
+

@@ -14,7 +14,6 @@ import {
 } from "../blocks/editBlocks";
 import type { Block } from "../blocks/types";
 import {
-  cloneBuiltInDefinitions,
   createRandomPlacements,
   createUserDefinition,
   duplicateBlockDefinition,
@@ -23,7 +22,9 @@ import {
   parseBlockSettingsFile,
   replaceMissingPlacementsWithStop,
   reorderBlockDefinitions,
+  cloneBuiltInDefinitions,
   serializeBlockSettingsFile,
+  resetBuiltInDefinition,
   type BlockDefinition,
   updateBlockDefinition,
 } from "../blocks/definitions";
@@ -351,6 +352,12 @@ export function App() {
   const handleReorderDefinition = (fromIndex: number, toIndex: number) => {
     setBlockDefinitions((current) =>
       reorderBlockDefinitions(current, fromIndex, toIndex),
+    );
+  };
+
+  const handleResetDefinition = (definitionId: string) => {
+    setBlockDefinitions((current) =>
+      resetBuiltInDefinition(current, definitionId),
     );
   };
 
@@ -1227,6 +1234,7 @@ export function App() {
                 onDuplicate={handleDuplicateDefinition}
                 onDelete={handleDeleteDefinition}
                 onReorder={handleReorderDefinition}
+                onReset={handleResetDefinition}
                 onImport={handleImportDefinitions}
                 onExport={handleExportDefinitions}
                 onRandomPlacement={handleRandomPlacement}
