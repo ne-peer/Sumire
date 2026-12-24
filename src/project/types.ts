@@ -1,4 +1,5 @@
 import type { Block } from "../blocks/types";
+import type { BlockDefinition } from "../blocks/definitions";
 
 /** Legacy persisted/project value accepted only during settings migration. */
 export type MainChannelMode = "auto" | "left" | "right";
@@ -214,7 +215,7 @@ export function validateGeneratorSettings(
   return warnings;
 }
 
-export const PROJECT_VERSION = 1 as const;
+export const PROJECT_VERSION = 2 as const;
 
 export interface ProjectAudioMetadata {
   fileName: string;
@@ -225,6 +226,7 @@ export interface ProjectData {
   version: typeof PROJECT_VERSION;
   audio: ProjectAudioMetadata;
   blocks: Block[];
+  definitions: BlockDefinition[];
   settings: GeneratorSettings;
 }
 

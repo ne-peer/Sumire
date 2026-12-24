@@ -1,6 +1,11 @@
 import { validateBlocks } from "../blocks/editBlocks";
 import type { Block } from "../blocks/types";
 import {
+  replaceMissingPlacementsWithStop,
+  validateBlockDefinitions,
+  type BlockDefinition,
+} from "../blocks/definitions";
+import {
   PROJECT_VERSION,
   normalizeGeneratorSettings,
   validateGeneratorSettings,
@@ -66,7 +71,7 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
     if (typeof b.id !== "string" ||
         typeof b.note !== "string" ||
         (b.confidence !== null && !isFiniteNumber(b.confidence)) ||
-        !["stop", "tease", "normal", "finish"].includes(String(b.type)) ||
+        !["stop", "tease", "normal", "climax", "finish"].includes(String(b.type)) ||
         !["default", "manual", "context-assist"].includes(String(b.source)) ||
         !isFiniteNumber(b.startSec) ||
         !isFiniteNumber(b.endSec)) {
@@ -75,6 +80,7 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
     blocks.push({
       id: b.id,
       type: b.type as Block["type"],
+      definitionId: typeof b.definitionId === "string" ? b.definitionId : undefined,
       startSec: b.startSec,
       endSec: b.endSec,
       source: b.source as Block["source"],
@@ -82,6 +88,25 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
       note: b.note,
     });
   }
+
+  if (!Array.isArray(value.definitions)) {
+    return { project: null, errors: ["definitions は配列である必要があります。"] };
+  }
+  const definitionErrors = validateBlockDefinitions(value.definitions);
+  if (definitionErrors.length > 0) {
+    return { project: null, errors: ["definitions が不正です。", ...definitionErrors] };
+  }
+  const definitions = (value.definitions as BlockDefinition[]).map((definition) => ({ ...definition }));
+  const definitionIds = new Set(definitions.map((definition) => definition.id));
+  const missingIds = new Set(
+    blocks
+      .map((block) => block.definitionId)
+      .filter((id): id is string => typeof id === "string" && !definitionIds.has(id)),
+  );
+  const normalizedBlocks =
+    missingIds.size > 0
+      ? replaceMissingPlacementsWithStop(blocks, definitionIds)
+      : blocks;
 
   if (!isRecord(value.settings)) {
     return { project: null, errors: ["settings はオブジェクトである必要があります。"] };
@@ -96,7 +121,7 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
     };
   }
 
-  const blockErrors = validateBlocks(blocks, audio.durationSec);
+  const blockErrors = validateBlocks(normalizedBlocks, audio.durationSec);
   if (blockErrors.length > 0) {
     return { project: null, errors: ["blocks が不正です。", ...blockErrors] };
   }
@@ -108,7 +133,8 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
         fileName: audio.fileName,
         durationSec: audio.durationSec,
       },
-      blocks,
+      blocks: normalizedBlocks,
+      definitions,
       settings,
     },
     errors: [],

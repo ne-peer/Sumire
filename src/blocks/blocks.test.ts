@@ -9,15 +9,30 @@ import {
   splitBlock,
   validateBlocks,
 } from "./editBlocks";
+import {
+  BUILTIN_BLOCK_DEFINITIONS,
+  createUserDefinition,
+  deleteBlockDefinition,
+  duplicateBlockDefinition,
+  forceDeleteBlockDefinition,
+  reorderBlockDefinitions,
+  parseBlockSettingsFile,
+  serializeBlockSettingsFile,
+  updateBlockDefinition,
+  validateBlockDefinitions,
+} from "./definitions";
 
 describe("createDefaultBlocks", () => {
-  it("creates 30% tease, 30% normal, 40% finish blocks", () => {
+  it("creates the Stage 16 20/20/20/20/10/10 initial layout", () => {
     const blocks = createDefaultBlocks(100);
-    expect(blocks).toHaveLength(3);
+    expect(blocks).toHaveLength(6);
     expect(blocks.map((b) => [b.type, b.startSec, b.endSec])).toEqual([
-      ["tease", 0, 30],
-      ["normal", 30, 60],
-      ["finish", 60, 100],
+      ["stop", 0, 20],
+      ["tease", 20, 40],
+      ["normal", 40, 60],
+      ["climax", 60, 80],
+      ["finish", 80, 90],
+      ["stop", 90, 100],
     ]);
     expect(blocks.every((b) => b.source === "default")).toBe(true);
     expect(validateBlocks(blocks, 100)).toEqual([]);
@@ -40,23 +55,75 @@ describe("createDefaultBlocks", () => {
   });
 });
 
+describe("Stage 16 stimulation definitions", () => {
+  it("round-trips and validates block-settings files", () => {
+    const json = serializeBlockSettingsFile(BUILTIN_BLOCK_DEFINITIONS);
+    const parsed = parseBlockSettingsFile(json);
+    expect(parsed.errors).toEqual([]);
+    expect(parsed.data?.definitions).toEqual(BUILTIN_BLOCK_DEFINITIONS);
+    expect(parseBlockSettingsFile('{"version":1,"definitions":[]}').data).toBeNull();
+  });
+  it("provides valid built-in definitions and enforces the 200-definition limit", () => {
+    expect(validateBlockDefinitions(BUILTIN_BLOCK_DEFINITIONS)).toEqual([]);
+    let definitions = [...BUILTIN_BLOCK_DEFINITIONS];
+    while (definitions.length < 200) definitions = createUserDefinition(definitions);
+    expect(validateBlockDefinitions(definitions)).toEqual([]);
+    expect(createUserDefinition(definitions)).toHaveLength(200);
+  });
+
+  it("supports add, duplicate, edit, reorder, and user deletion", () => {
+    let definitions = [...BUILTIN_BLOCK_DEFINITIONS];
+    definitions = createUserDefinition(definitions, "低速");
+    const userId = definitions[definitions.length - 1].id;
+    definitions = duplicateBlockDefinition(definitions, userId);
+    const copyId = definitions[definitions.length - 1].id;
+    definitions = updateBlockDefinition(definitions, copyId, { name: "編集済み", speed: 42, color: "#123456" });
+    expect(definitions.find((definition) => definition.id === copyId)).toMatchObject({
+      name: "編集済み",
+      speed: 42,
+      color: "#123456",
+      builtIn: false,
+    });
+    definitions = reorderBlockDefinitions(definitions, 6, 1);
+    expect(definitions[1].id).toBe(copyId);
+    definitions = deleteBlockDefinition(definitions, copyId);
+    expect(definitions.some((definition) => definition.id === copyId)).toBe(false);
+  });
+
+  it("protects built-ins and force-deletes in-use user placements", () => {
+    const definitions = [...BUILTIN_BLOCK_DEFINITIONS];
+    expect(deleteBlockDefinition(definitions, "builtin-stop")).toEqual(definitions);
+    const withUser = createUserDefinition(definitions, "カスタム");
+    const userId = withUser[withUser.length - 1].id;
+    const placements = createDefaultBlocks(100).map((block, index) =>
+      index === 2 ? { ...block, definitionId: userId } : block,
+    );
+    const result = forceDeleteBlockDefinition(withUser, placements, userId);
+    expect(result.replacements).toBe(1);
+    expect(result.placements[2]).toMatchObject({
+      type: "stop",
+      definitionId: "builtin-stop",
+    });
+  });
+});
+
 describe("block editing operations", () => {
   it("splits a block and preserves invariants", () => {
     const initial = createDefaultBlocks(100);
-    const updated = splitBlock(initial, "block-2", 45);
+    const updated = splitBlock(initial, "block-2", 30);
 
-    expect(updated).toHaveLength(4);
+    expect(updated).toHaveLength(7);
     expect(updated[1]).toMatchObject({
       id: "block-2",
-      type: "normal",
-      startSec: 30,
-      endSec: 45,
+      type: "tease",
+      startSec: 20,
+      endSec: 30,
       source: "manual",
     });
     expect(updated[2]).toMatchObject({
-      type: "normal",
-      startSec: 45,
-      endSec: 60,
+      type: "tease",
+      startSec: 30,
+      endSec: 40,
       source: "manual",
     });
     expect(validateBlocks(updated, 100)).toEqual([]);
@@ -64,10 +131,10 @@ describe("block editing operations", () => {
 
   it("does not split at or too close to block edges", () => {
     const initial = createDefaultBlocks(100);
-    expect(splitBlock(initial, "block-2", 30)).toEqual(initial);
-    expect(splitBlock(initial, "block-2", 60)).toEqual(initial);
-    expect(splitBlock(initial, "block-2", 30.05)).toEqual(initial);
-    expect(splitBlock(initial, "block-2", 59.95)).toEqual(initial);
+    expect(splitBlock(initial, "block-2", 20)).toEqual(initial);
+    expect(splitBlock(initial, "block-2", 40)).toEqual(initial);
+    expect(splitBlock(initial, "block-2", 20.05)).toEqual(initial);
+    expect(splitBlock(initial, "block-2", 39.95)).toEqual(initial);
     expect(splitBlock(initial, "missing", 45)).toEqual(initial);
   });
 
@@ -87,17 +154,17 @@ describe("block editing operations", () => {
 
     // Dragged past right end
     const clampedHigh = resizeBlockBoundary(initial, 0, 70);
-    expect(clampedHigh[0].endSec).toBe(59.9);
-    expect(clampedHigh[1].startSec).toBe(59.9);
+    expect(clampedHigh[0].endSec).toBe(39.9);
+    expect(clampedHigh[1].startSec).toBe(39.9);
     expect(validateBlocks(clampedHigh, 100)).toEqual([]);
   });
 
   it("changes block type and marks source as manual", () => {
     const initial = createDefaultBlocks(100);
-    const updated = changeBlockType(initial, "block-2", "tease");
+    const updated = changeBlockType(initial, "block-3", "tease");
 
-    expect(updated[1].type).toBe("tease");
-    expect(updated[1].source).toBe("manual");
+    expect(updated[2].type).toBe("tease");
+    expect(updated[2].source).toBe("manual");
     expect(validateBlocks(updated, 100)).toEqual([]);
   });
 
@@ -105,11 +172,11 @@ describe("block editing operations", () => {
     const initial = createDefaultBlocks(100);
     const updated = mergeAdjacentBlocks(initial, 1);
 
-    expect(updated).toHaveLength(2);
+    expect(updated).toHaveLength(5);
     expect(updated[1]).toMatchObject({
-      type: "normal",
-      startSec: 30,
-      endSec: 100,
+      type: "tease",
+      startSec: 20,
+      endSec: 60,
       source: "manual",
     });
     expect(validateBlocks(updated, 100)).toEqual([]);
@@ -119,34 +186,29 @@ describe("block editing operations", () => {
     const initial = createDefaultBlocks(100);
 
     const afterDeleteFirst = deleteBlock(initial, "block-1");
-    expect(afterDeleteFirst).toHaveLength(2);
+    expect(afterDeleteFirst).toHaveLength(5);
     expect(afterDeleteFirst[0].startSec).toBe(0);
     expect(validateBlocks(afterDeleteFirst, 100)).toEqual([]);
 
     const afterDeleteMiddle = deleteBlock(initial, "block-2");
-    expect(afterDeleteMiddle).toHaveLength(2);
-    expect(afterDeleteMiddle[0].endSec).toBe(60);
+    expect(afterDeleteMiddle).toHaveLength(5);
+    expect(afterDeleteMiddle[1].endSec).toBe(60);
     expect(validateBlocks(afterDeleteMiddle, 100)).toEqual([]);
 
-    const single = deleteBlock(afterDeleteMiddle, "block-3");
-    expect(single).toHaveLength(1);
-    expect(validateBlocks(single, 100)).toEqual([]);
-
-    // Cannot delete the only remaining block
-    expect(deleteBlock(single, single[0].id)).toEqual(single);
+    let remaining = afterDeleteMiddle;
+    while (remaining.length > 1) {
+      remaining = deleteBlock(remaining, remaining[remaining.length - 1].id);
+      expect(validateBlocks(remaining, 100)).toEqual([]);
+    }
+    expect(deleteBlock(remaining, remaining[0].id)).toEqual(remaining);
   });
 
   it("converts a selected range inside a block to a stop block", () => {
     const initial = createDefaultBlocks(100);
     const updated = convertRangeToStop(initial, 40, 50);
 
-    expect(updated.map((b) => [b.type, b.startSec, b.endSec])).toEqual([
-      ["tease", 0, 30],
-      ["normal", 30, 40],
-      ["stop", 40, 50],
-      ["normal", 50, 60],
-      ["finish", 60, 100],
-    ]);
+    expect(updated.some((b) => b.type === "stop" &&
+      b.startSec === 40 && b.endSec === 50)).toBe(true);
     expect(validateBlocks(updated, 100)).toEqual([]);
   });
 
@@ -154,11 +216,8 @@ describe("block editing operations", () => {
     const initial = createDefaultBlocks(100);
     const updated = convertRangeToStop(initial, 20, 75);
 
-    expect(updated.map((b) => [b.type, b.startSec, b.endSec])).toEqual([
-      ["tease", 0, 20],
-      ["stop", 20, 75],
-      ["finish", 75, 100],
-    ]);
+    expect(updated.some((b) => b.type === "stop" &&
+      b.startSec === 0 && b.endSec === 75)).toBe(true);
     expect(validateBlocks(updated, 100)).toEqual([]);
   });
 

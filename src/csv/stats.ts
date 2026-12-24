@@ -67,6 +67,7 @@ function computeBlockStats(
     stop: 0,
     tease: 0,
     normal: 0,
+    climax: 0,
     finish: 0,
   };
 

@@ -1,5 +1,20 @@
 import { roundSec } from "./defaultBlocks";
 import { Block, BlockType } from "./types";
+import {
+  CLIMAX_DEFINITION_ID,
+  FINISH_DEFINITION_ID,
+  NORMAL_DEFINITION_ID,
+  STOP_DEFINITION_ID,
+  TEASE_DEFINITION_ID,
+} from "./definitions";
+
+function builtInDefinitionId(type: BlockType): string {
+  if (type === "stop") return STOP_DEFINITION_ID;
+  if (type === "tease") return TEASE_DEFINITION_ID;
+  if (type === "normal") return NORMAL_DEFINITION_ID;
+  if (type === "climax") return CLIMAX_DEFINITION_ID;
+  return FINISH_DEFINITION_ID;
+}
 
 export const DEFAULT_MIN_BLOCK_DURATION_SEC = 0.1;
 const EPSILON = 1e-6;
@@ -203,6 +218,7 @@ export function changeBlockType(
     return {
       ...block,
       type: newType,
+      definitionId: builtInDefinitionId(newType),
       source: "manual" as const,
       confidence: null,
     };
@@ -323,6 +339,7 @@ export function convertRangeToStop(
     result.push({
       id: nextBlockId([...blocks, ...result]),
       type: "stop",
+      definitionId: STOP_DEFINITION_ID,
       startSec: start,
       endSec: end,
       source: "manual",

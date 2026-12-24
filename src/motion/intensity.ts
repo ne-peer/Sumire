@@ -16,6 +16,7 @@ export const BLOCK_SPEED_RANGES: Record<
 > = {
   tease: { min: 30, max: 45 },
   normal: { min: 40, max: 60 },
+  climax: { min: 60, max: 80 },
   finish: { min: 60, max: 80 },
 };
 

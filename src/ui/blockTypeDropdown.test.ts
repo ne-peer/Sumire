@@ -17,6 +17,6 @@ describe("block type dropdown logic", () => {
     expect(isBlockTypeActivationKey("Enter")).toBe(true);
     expect(isBlockTypeActivationKey(" ")).toBe(true);
     expect(isBlockTypeActivationKey("Escape")).toBe(false);
-    expect(blockTypeIndex(BLOCK_TYPES, "finish")).toBe(3);
+    expect(blockTypeIndex(BLOCK_TYPES, "finish")).toBe(4);
   });
 });

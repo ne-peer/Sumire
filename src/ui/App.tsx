@@ -14,6 +14,12 @@ import {
   validateBlocks,
 } from "../blocks/editBlocks";
 import type { Block, BlockType } from "../blocks/types";
+import {
+  cloneBuiltInDefinitions,
+  getUsedDefinitions,
+  parseBlockSettingsFile,
+  type BlockDefinition,
+} from "../blocks/definitions";
 import { generateMotion } from "../motion/renderMotion";
 import { prepareCsvExport } from "../csv/exportMotion";
 import {
@@ -42,6 +48,18 @@ import { Waveform, type TimeRange } from "./Waveform";
 const MAX_UNDO_STEPS = 50;
 const MOTION_DEBOUNCE_MS = 100;
 const SETTINGS_STORAGE_KEY = "sumire.generator-settings.v1";
+const BLOCK_DEFINITIONS_STORAGE_KEY = "sumire.block-definitions.v1";
+
+function loadPersistedBlockDefinitions(): BlockDefinition[] {
+  try {
+    const raw = localStorage.getItem(BLOCK_DEFINITIONS_STORAGE_KEY);
+    if (!raw) return cloneBuiltInDefinitions();
+    const parsed = parseBlockSettingsFile(raw);
+    return parsed.data?.definitions ?? cloneBuiltInDefinitions();
+  } catch {
+    return cloneBuiltInDefinitions();
+  }
+}
 
 function loadPersistedSettings(): GeneratorSettings {
   try {
@@ -124,6 +142,9 @@ export function App() {
 
   const [rawAudio, setRawAudio] = useState<RawAudioAnalysis | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
+  const [blockDefinitions, setBlockDefinitions] = useState<BlockDefinition[]>(
+    loadPersistedBlockDefinitions,
+  );
   const [pastBlocks, setPastBlocks] = useState<Block[][]>([]);
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [selection, setSelection] = useState<TimeRange | null>(null);
@@ -214,6 +235,17 @@ export function App() {
       // Persistence is optional; the current session remains usable.
     }
   }, [settings]);
+
+  useEffect(() => {
+    try {
+      localStorage.setItem(
+        BLOCK_DEFINITIONS_STORAGE_KEY,
+        JSON.stringify({ version: 1, definitions: blockDefinitions }),
+      );
+    } catch {
+      // Persistence is optional; the current session remains usable.
+    }
+  }, [blockDefinitions]);
 
   useEffect(() => {
     return () => {
@@ -526,12 +558,13 @@ export function App() {
       return;
     }
     const project: ProjectData = {
-      version: 1,
+      version: 2,
       audio: {
         fileName: analysis.fileName,
         durationSec: analysis.durationSec,
       },
       blocks,
+      definitions: getUsedDefinitions(blocks, blockDefinitions),
       settings,
     };
     const text = serializeProject(project);
@@ -566,6 +599,7 @@ export function App() {
           return;
         }
         setBlocks(parsed.project.blocks);
+        setBlockDefinitions(parsed.project.definitions);
         setSettings(parsed.project.settings);
         setMotionInputs({
           blocks: parsed.project.blocks,

@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 15 complete; Stages 16–19 specified for adjustable stimulation block definitions
+- Phase: Stage 16 complete; Stage 17 pattern motion engine next
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 16 — stimulation block definition model and persistence
+- Next task: Stage 17 — pattern motion engine and old-parameter removal
 
 ## Current decisions
 
@@ -26,6 +26,32 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Block definitions are capped at 200; placements are unlimited. Editing a definition applies to all placements using it.
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
 - Design redesign remains postponed until the new block model is implemented and evaluated.
+
+### 2026-12-24 Stage 16: Stimulation block definition model and persistence
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Added stable-ID block definitions with built-in stop, tease, normal, climax, and finish presets, adjustable pattern/rest fields, the 200-definition limit, and built-in deletion protection.
+  - Added core add, duplicate, update, reorder, delete, and force-delete/stop-placement replacement operations.
+  - Changed the initial placement layout to stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%.
+  - Added validated block-settings JSON export/import and browser persistence for definitions.
+  - Changed project JSON to version 2 with embedded definitions; version 1 projects are rejected clearly.
+  - Kept the existing UI/motion path buildable through the temporary `definitionId` plus `type` adapter. This adapter is marked for removal by Stage 19.
+- Files changed:
+  - Added `src/blocks/definitions.ts`
+  - Updated block types/defaults/edit operations, project types/serialization, app persistence/project export, and related tests and UI climax compatibility
+- Tests run:
+  - `npm test`
+  - `npm run build`
+- Test results:
+  - `npm test`: passed — 12 test files, 96 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+- Known issues:
+  - The old semantic `BlockType`/motion path is still retained behind a temporary adapter until Stage 19. Stage 17 must replace it with pattern-based motion.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Implement Stage 17 — pattern motion engine and old-parameter removal.
 
 ### 2026-12-24 Stage 15 follow-up: analysis source reaching generated output
 

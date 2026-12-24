@@ -14,7 +14,7 @@ function computeTargetHoldFrames(
   if (speed <= 35 || block?.type === "tease") {
     return Math.max(minHoldFrames, Math.round(baseTargetFrames * 1.25));
   }
-  if (speed > 60 || block?.type === "finish") {
+  if (speed > 60 || block?.type === "finish" || block?.type === "climax") {
     // Keep finish holds moderate (typically 2-5s), never rapid 0.5s reversals
     return Math.max(minHoldFrames * 2, Math.round(baseTargetFrames * 0.75));
   }

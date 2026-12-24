@@ -1,4 +1,11 @@
-import { Block, DEFAULT_BLOCK_RATIOS } from "./types";
+import { Block } from "./types";
+import {
+  CLIMAX_DEFINITION_ID,
+  FINISH_DEFINITION_ID,
+  NORMAL_DEFINITION_ID,
+  STOP_DEFINITION_ID,
+  TEASE_DEFINITION_ID,
+} from "./definitions";
 
 const TIME_PRECISION = 1000;
 
@@ -7,7 +14,8 @@ export function roundSec(value: number): number {
 }
 
 /**
- * Generates the default 30% tease / 30% normal / 40% finish block layout.
+ * Generates the Stage 16 initial layout:
+ * stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%.
  * Returns an empty array when duration is non-positive or non-finite.
  */
 export function createDefaultBlocks(durationSec: number): Block[] {
@@ -20,48 +28,49 @@ export function createDefaultBlocks(durationSec: number): Block[] {
     return [];
   }
 
-  const teaseEnd = roundSec(duration * DEFAULT_BLOCK_RATIOS.tease);
-  const normalEnd = roundSec(
-    duration * (DEFAULT_BLOCK_RATIOS.tease + DEFAULT_BLOCK_RATIOS.normal),
+  const ratios = [0.2, 0.2, 0.2, 0.2, 0.1, 0.1] as const;
+  const types = ["stop", "tease", "normal", "climax", "finish", "stop"] as const;
+  const definitionIds = [
+    STOP_DEFINITION_ID,
+    TEASE_DEFINITION_ID,
+    NORMAL_DEFINITION_ID,
+    CLIMAX_DEFINITION_ID,
+    FINISH_DEFINITION_ID,
+    STOP_DEFINITION_ID,
+  ] as const;
+  const boundaries = ratios.map((_, index) =>
+    roundSec(duration * ratios.slice(0, index + 1).reduce((sum, ratio) => sum + ratio, 0)),
   );
+  boundaries[boundaries.length - 1] = duration;
 
-  if (teaseEnd > 0 && normalEnd > teaseEnd && duration > normalEnd) {
-    return [
-      {
-        id: "block-1",
-        type: "tease",
-        startSec: 0,
-        endSec: teaseEnd,
-        source: "default",
-        confidence: null,
-        note: "",
-      },
-      {
-        id: "block-2",
-        type: "normal",
-        startSec: teaseEnd,
-        endSec: normalEnd,
-        source: "default",
-        confidence: null,
-        note: "",
-      },
-      {
-        id: "block-3",
-        type: "finish",
-        startSec: normalEnd,
-        endSec: duration,
-        source: "default",
-        confidence: null,
-        note: "",
-      },
-    ];
+  if (boundaries.every((boundary, index) => index === 0 ? boundary > 0 : boundary > boundaries[index - 1])) {
+    const result: Block[] = [];
+    let start = 0;
+    for (let i = 0; i < types.length; i += 1) {
+      const end = i === types.length - 1 ? duration : boundaries[i];
+      if (end > start) {
+        result.push({
+          id: `block-${i + 1}`,
+          type: types[i],
+          definitionId: definitionIds[i],
+          startSec: start,
+          endSec: end,
+          source: "default",
+          confidence: null,
+          note: "",
+        });
+      }
+      start = end;
+    }
+    return result;
   }
 
-  // Fallback for ultra-short durations (< 3 ms) that cannot split into 3 non-empty blocks.
+  // Ultra-short fallback: use one stop placement.
   return [
     {
       id: "block-1",
-      type: "tease",
+      type: "stop",
+      definitionId: STOP_DEFINITION_ID,
       startSec: 0,
       endSec: duration,
       source: "default",

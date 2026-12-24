@@ -1,0 +1,425 @@
+export type BlockPattern =
+  | "long_rotation"
+  | "fine_reversal"
+  | "stop_rotation"
+  | "acceleration"
+  | "constant";
+
+export type BlockDirection = "right" | "left";
+
+export interface BlockDefinition {
+  id: string;
+  name: string;
+  color: string;
+  builtIn: boolean;
+  speed: number;
+  pattern: BlockPattern;
+  restDurationSec: number;
+  restCount: number;
+  silenceMoves: boolean;
+  lowSpeed: number;
+  highSpeed: number;
+  accelerationIntervalSec: number;
+  accelerationCycleCount: number;
+  direction: BlockDirection;
+  smoothAcceleration: boolean;
+  fixedReversalIntervalSec: number | null;
+}
+
+export interface BlockSettingsFile {
+  version: 1;
+  definitions: BlockDefinition[];
+}
+
+export const MAX_BLOCK_DEFINITIONS = 200;
+export const STOP_DEFINITION_ID = "builtin-stop";
+export const TEASE_DEFINITION_ID = "builtin-tease";
+export const NORMAL_DEFINITION_ID = "builtin-normal";
+export const CLIMAX_DEFINITION_ID = "builtin-climax";
+export const FINISH_DEFINITION_ID = "builtin-finish";
+
+const stopDefinition: BlockDefinition = {
+  id: STOP_DEFINITION_ID,
+  name: "停止",
+  color: "#9A9A94",
+  builtIn: true,
+  speed: 0,
+  pattern: "constant",
+  restDurationSec: 0,
+  restCount: 0,
+  silenceMoves: false,
+  lowSpeed: 0,
+  highSpeed: 0,
+  accelerationIntervalSec: 1,
+  accelerationCycleCount: 4,
+  direction: "right",
+  smoothAcceleration: false,
+  fixedReversalIntervalSec: null,
+};
+
+export const BUILTIN_BLOCK_DEFINITIONS: readonly BlockDefinition[] = [
+  stopDefinition,
+  {
+    id: TEASE_DEFINITION_ID,
+    name: "焦らし",
+    color: "#F2C8A8",
+    builtIn: true,
+    speed: 35,
+    pattern: "long_rotation",
+    restDurationSec: 2,
+    restCount: 2,
+    silenceMoves: false,
+    lowSpeed: 40,
+    highSpeed: 80,
+    accelerationIntervalSec: 1,
+    accelerationCycleCount: 4,
+    direction: "right",
+    smoothAcceleration: false,
+    fixedReversalIntervalSec: null,
+  },
+  {
+    id: NORMAL_DEFINITION_ID,
+    name: "通常",
+    color: "#E8A06F",
+    builtIn: true,
+    speed: 50,
+    pattern: "long_rotation",
+    restDurationSec: 1,
+    restCount: 2,
+    silenceMoves: false,
+    lowSpeed: 40,
+    highSpeed: 80,
+    accelerationIntervalSec: 1,
+    accelerationCycleCount: 4,
+    direction: "right",
+    smoothAcceleration: false,
+    fixedReversalIntervalSec: null,
+  },
+  {
+    id: CLIMAX_DEFINITION_ID,
+    name: "クライマックス",
+    color: "#D98B75",
+    builtIn: true,
+    speed: 70,
+    pattern: "long_rotation",
+    restDurationSec: 0.5,
+    restCount: 2,
+    silenceMoves: false,
+    lowSpeed: 40,
+    highSpeed: 80,
+    accelerationIntervalSec: 1,
+    accelerationCycleCount: 4,
+    direction: "right",
+    smoothAcceleration: false,
+    fixedReversalIntervalSec: null,
+  },
+  {
+    id: FINISH_DEFINITION_ID,
+    name: "フィニッシュ",
+    color: "#C87579",
+    builtIn: true,
+    speed: 90,
+    pattern: "fine_reversal",
+    restDurationSec: 0,
+    restCount: 0,
+    silenceMoves: false,
+    lowSpeed: 40,
+    highSpeed: 80,
+    accelerationIntervalSec: 1,
+    accelerationCycleCount: 4,
+    direction: "right",
+    smoothAcceleration: false,
+    fixedReversalIntervalSec: 3,
+  },
+] as const;
+
+export function cloneBuiltInDefinitions(): BlockDefinition[] {
+  return BUILTIN_BLOCK_DEFINITIONS.map((definition) => ({ ...definition }));
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+function integerInRange(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isInteger(value) && value >= min && value <= max;
+}
+
+export function validateBlockDefinition(
+  definition: unknown,
+): string[] {
+  const errors: string[] = [];
+  if (!isRecord(definition)) return ["ブロック定義はオブジェクトである必要があります。"];
+
+  if (typeof definition.id !== "string" || definition.id.trim().length === 0) {
+    errors.push("ブロック定義IDは空でない文字列で指定してください。");
+  }
+  if (typeof definition.name !== "string" || definition.name.trim().length === 0) {
+    errors.push("ブロック定義名は空でない文字列で指定してください。");
+  }
+  if (typeof definition.color !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(definition.color)) {
+    errors.push("ブロック定義の色は #RRGGBB 形式で指定してください。");
+  }
+  if (typeof definition.builtIn !== "boolean") {
+    errors.push("builtIn は true または falseで指定してください。");
+  }
+
+  if (!integerInRange(definition.speed, 0, 100)) {
+    errors.push("速度は 0–100 の整数で指定してください。");
+  }
+  if (definition.builtIn && definition.id === STOP_DEFINITION_ID &&
+      definition.speed !== 0) {
+    errors.push("停止定義の速度は 0 固定です。");
+  }
+  if (!definition.builtIn && definition.speed === 0) {
+    errors.push("ユーザー定義は停止定義以外は速度 0 にできません。");
+  }
+
+  if (!["long_rotation", "fine_reversal", "stop_rotation", "acceleration", "constant"].includes(String(definition.pattern))) {
+    errors.push("pattern は定義されたパターンのいずれかで指定してください。");
+  }
+  if (typeof definition.restDurationSec !== "number" ||
+      !Number.isFinite(definition.restDurationSec) ||
+      definition.restDurationSec < 0) {
+    errors.push("休止時間は 0 秒以上で指定してください。");
+  }
+  if (!integerInRange(definition.restCount, 0, 1000)) {
+    errors.push("休止回数は 0–1000 の整数で指定してください。");
+  }
+  if (typeof definition.silenceMoves !== "boolean") {
+    errors.push("無音区間も動作は true または falseで指定してください。");
+  }
+  const lowSpeedMin = definition.id === STOP_DEFINITION_ID ? 0 : 1;
+  const highSpeedMin = definition.id === STOP_DEFINITION_ID ? 0 : 1;
+  if (!integerInRange(definition.lowSpeed, lowSpeedMin, 100)) {
+    errors.push("加速の低速は 1–100 の整数で指定してください。");
+  }
+  if (!integerInRange(definition.highSpeed, highSpeedMin, 100)) {
+    errors.push("加速の高速は 1–100 の整数で指定してください。");
+  }
+  if (typeof definition.lowSpeed === "number" && typeof definition.highSpeed === "number" &&
+      definition.lowSpeed > definition.highSpeed) {
+    errors.push("加速の低速が高速を上回っています。");
+  }
+  if (typeof definition.accelerationIntervalSec !== "number" ||
+      !Number.isFinite(definition.accelerationIntervalSec) ||
+      definition.accelerationIntervalSec <= 0) {
+    errors.push("加速間隔は 0 より大きい値で指定してください。");
+  }
+  if (!integerInRange(definition.accelerationCycleCount, 1, 1000)) {
+    errors.push("加速サイクル数は 1–1000 の整数で指定してください。");
+  }
+  if (!["right", "left"].includes(String(definition.direction))) {
+    errors.push("方向は right / left のいずれかで指定してください。");
+  }
+  if (typeof definition.smoothAcceleration !== "boolean") {
+    errors.push("滑らかな加速設定は true または falseで指定してください。");
+  }
+  if (definition.fixedReversalIntervalSec !== null &&
+      (typeof definition.fixedReversalIntervalSec !== "number" ||
+       !Number.isFinite(definition.fixedReversalIntervalSec) ||
+       definition.fixedReversalIntervalSec <= 0)) {
+    errors.push("固定反転間隔は null または正の秒数で指定してください。");
+  }
+  return errors;
+}
+
+export function validateBlockDefinitions(definitions: unknown): string[] {
+  if (!Array.isArray(definitions)) return ["definitions は配列である必要があります。"];
+  if (definitions.length > MAX_BLOCK_DEFINITIONS) {
+    return [`ブロック定義は最大 ${MAX_BLOCK_DEFINITIONS} 件です。`];
+  }
+  const errors: string[] = [];
+  const ids = new Set<string>();
+  for (let i = 0; i < definitions.length; i += 1) {
+    const definition = definitions[i];
+    errors.push(...validateBlockDefinition(definition).map((error) => `definitions[${i}] ${error}`));
+    if (isRecord(definition) && typeof definition.id === "string") {
+      if (ids.has(definition.id)) errors.push(`重複したブロック定義IDです: ${definition.id}`);
+      ids.add(definition.id);
+    }
+  }
+  for (const builtIn of BUILTIN_BLOCK_DEFINITIONS) {
+    if (!ids.has(builtIn.id)) errors.push(`組み込み定義がありません: ${builtIn.id}`);
+  }
+  return errors;
+}
+
+export function parseBlockSettingsFile(jsonText: string): { data: BlockSettingsFile | null; errors: string[] } {
+  let value: unknown;
+  try {
+    value = JSON.parse(jsonText);
+  } catch {
+    return { data: null, errors: ["ブロック設定JSONの解析に失敗しました。"] };
+  }
+  if (!isRecord(value) || value.version !== 1) {
+    return { data: null, errors: ["ブロック設定ファイルのバージョンが不正です。"] };
+  }
+  const errors = validateBlockDefinitions(value.definitions);
+  if (errors.length > 0) return { data: null, errors };
+  return {
+    data: {
+      version: 1,
+      definitions: (value.definitions as BlockDefinition[]).map((definition) => ({ ...definition })),
+    },
+    errors: [],
+  };
+}
+
+export function serializeBlockSettingsFile(definitions: readonly BlockDefinition[]): string {
+  const data: BlockSettingsFile = {
+    version: 1,
+    definitions: definitions.map((definition) => ({ ...definition })),
+  };
+  return `${JSON.stringify(data, null, 2)}\n`;
+}
+
+export interface ForceDefinitionDeleteResult {
+  definitions: BlockDefinition[];
+  placementsChanged: boolean;
+  replacements: number;
+}
+
+export function createUserDefinition(
+  definitions: readonly BlockDefinition[],
+  name = "新しい定義",
+): BlockDefinition[] {
+  if (definitions.length >= MAX_BLOCK_DEFINITIONS) return [...definitions];
+  let suffix = 1;
+  let id = `user-definition-${suffix}`;
+  while (definitions.some((definition) => definition.id === id)) {
+    suffix += 1;
+    id = `user-definition-${suffix}`;
+  }
+  return [
+    ...definitions,
+    {
+      id,
+      name,
+      color: "#A8A0C8",
+      builtIn: false,
+      speed: 50,
+      pattern: "long_rotation",
+      restDurationSec: 1,
+      restCount: 0,
+      silenceMoves: false,
+      lowSpeed: 40,
+      highSpeed: 80,
+      accelerationIntervalSec: 1,
+      accelerationCycleCount: 4,
+      direction: "right",
+      smoothAcceleration: false,
+      fixedReversalIntervalSec: null,
+    },
+  ];
+}
+
+export function duplicateBlockDefinition(
+  definitions: readonly BlockDefinition[],
+  definitionId: string,
+): BlockDefinition[] {
+  if (definitions.length >= MAX_BLOCK_DEFINITIONS) return [...definitions];
+  const source = definitions.find((definition) => definition.id === definitionId);
+  if (!source) return [...definitions];
+  let suffix = 1;
+  let id = `${source.id}-copy-${suffix}`;
+  while (definitions.some((definition) => definition.id === id)) suffix += 1, id = `${source.id}-copy-${suffix}`;
+  return [
+    ...definitions,
+    { ...source, id, name: `${source.name} のコピー`, builtIn: false },
+  ];
+}
+
+export function updateBlockDefinition(
+  definitions: readonly BlockDefinition[],
+  definitionId: string,
+  patch: Partial<Omit<BlockDefinition, "id" | "builtIn">>,
+): BlockDefinition[] {
+  return definitions.map((definition) =>
+    definition.id === definitionId
+      ? {
+          ...definition,
+          ...patch,
+          id: definition.id,
+          builtIn: definition.builtIn,
+          speed: definition.id === STOP_DEFINITION_ID ? 0 : (patch.speed ?? definition.speed),
+        }
+      : definition,
+  );
+}
+
+export function reorderBlockDefinitions(
+  definitions: readonly BlockDefinition[],
+  fromIndex: number,
+  toIndex: number,
+): BlockDefinition[] {
+  if (fromIndex < 0 || toIndex < 0 ||
+      fromIndex >= definitions.length || toIndex >= definitions.length ||
+      fromIndex === toIndex) return [...definitions];
+  const next = [...definitions];
+  const [moved] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, moved);
+  return next;
+}
+
+export function deleteBlockDefinition(
+  definitions: readonly BlockDefinition[],
+  definitionId: string,
+): BlockDefinition[] {
+  const target = definitions.find((definition) => definition.id === definitionId);
+  if (!target || target.builtIn) return [...definitions];
+  return definitions.filter((definition) => definition.id !== definitionId);
+}
+
+export interface ForceDeleteDefinitionResult {
+  definitions: BlockDefinition[];
+  placements: import("./types").Block[];
+  replacements: number;
+}
+
+export function forceDeleteBlockDefinition(
+  definitions: readonly BlockDefinition[],
+  placements: readonly import("./types").Block[],
+  definitionId: string,
+): ForceDeleteDefinitionResult {
+  const target = definitions.find((definition) => definition.id === definitionId);
+  if (!target || target.builtIn) {
+    return { definitions: [...definitions], placements: [...placements], replacements: 0 };
+  }
+  let replacements = 0;
+  const nextPlacements = placements.map((placement) => {
+    if (placement.definitionId !== definitionId) return placement;
+    replacements += 1;
+    return { ...placement, type: "stop" as const, definitionId: STOP_DEFINITION_ID };
+  });
+  return {
+    definitions: definitions.filter((definition) => definition.id !== definitionId),
+    placements: nextPlacements,
+    replacements,
+  };
+}
+
+export function replaceMissingPlacementsWithStop(
+  placements: readonly import("./types").Block[],
+  validDefinitionIds: ReadonlySet<string>,
+): import("./types").Block[] {
+  return placements.map((placement) =>
+    placement.definitionId && !validDefinitionIds.has(placement.definitionId)
+      ? { ...placement, type: "stop" as const, definitionId: STOP_DEFINITION_ID }
+      : placement,
+  );
+}
+
+export function getUsedDefinitions(
+  placements: readonly import("./types").Block[],
+  definitions: readonly BlockDefinition[],
+): BlockDefinition[] {
+  const usedIds = new Set(
+    placements
+      .map((placement) => placement.definitionId)
+      .filter((id): id is string => typeof id === "string"),
+  );
+  return definitions
+    .filter((definition) => usedIds.has(definition.id))
+    .map((definition) => ({ ...definition }));
+}

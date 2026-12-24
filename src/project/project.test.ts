@@ -12,6 +12,7 @@ import type { RawAudioAnalysis } from "../audio/types";
 import { generateMotion } from "../motion/renderMotion";
 import { lookupMotionState } from "../motion/playback";
 import { prepareCsvExport } from "../csv/exportMotion";
+import { cloneBuiltInDefinitions } from "../blocks/definitions";
 
 function legacySettings(mainChannel: "auto" | "left" | "right") {
   const settings: Record<string, unknown> = {
@@ -54,15 +55,32 @@ describe("generator settings validation", () => {
   describe("project serialization", () => {
     it("round-trips project JSON", () => {
       const project = {
-        version: 1 as const,
+        version: 2 as const,
         audio: { fileName: "example.wav", durationSec: 100 },
         blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
         settings: DEFAULT_SETTINGS,
       };
 
       const parsed = parseProjectJson(serializeProject(project));
       expect(parsed.errors).toEqual([]);
       expect(parsed.project).toEqual(project);
+    });
+
+    it("embeds definitions and replaces placements with missing IDs by stop", () => {
+      const blocks = createDefaultBlocks(100).map((block, index) =>
+        index === 2 ? { ...block, definitionId: "missing-user-definition" } : block,
+      );
+      const parsed = parseProjectJson(JSON.stringify({
+        version: 2,
+        audio: { fileName: "example.wav", durationSec: 100 },
+        blocks,
+        definitions: cloneBuiltInDefinitions(),
+        settings: DEFAULT_SETTINGS,
+      }));
+      expect(parsed.errors).toEqual([]);
+      expect(parsed.project?.blocks[2].type).toBe("stop");
+      expect(parsed.project?.blocks[2].definitionId).toBe("builtin-stop");
     });
 
     it("rejects unsupported versions and invalid block partitions", () => {
@@ -74,9 +92,10 @@ describe("generator settings validation", () => {
       })).project).toBeNull();
 
       const parsed = parseProjectJson(JSON.stringify({
-        version: 1,
+        version: 2,
         audio: { fileName: "x.wav", durationSec: 100 },
         blocks: [],
+        definitions: cloneBuiltInDefinitions(),
         settings: DEFAULT_SETTINGS,
       }));
       expect(parsed.project).toBeNull();
@@ -89,13 +108,23 @@ describe("generator settings validation", () => {
       expect(parsed.errors.length).toBeGreaterThan(0);
     });
 
-    it("defaults a missing motionSeed in legacy project settings", () => {
-      const legacySettings = { ...DEFAULT_SETTINGS } as Partial<typeof DEFAULT_SETTINGS>;
-      delete legacySettings.motionSeed;
-      const parsed = parseProjectJson(JSON.stringify({
+    it("rejects old version 1 projects and defaults a missing motionSeed in version 2 settings", () => {
+      const oldProject = parseProjectJson(JSON.stringify({
         version: 1,
         audio: { fileName: "legacy.wav", durationSec: 100 },
         blocks: createDefaultBlocks(100),
+        settings: DEFAULT_SETTINGS,
+      }));
+      expect(oldProject.project).toBeNull();
+      expect(oldProject.errors.join("\n")).toContain("サポートされていない");
+
+      const legacySettings = { ...DEFAULT_SETTINGS } as Partial<typeof DEFAULT_SETTINGS>;
+      delete legacySettings.motionSeed;
+      const parsed = parseProjectJson(JSON.stringify({
+        version: 2,
+        audio: { fileName: "legacy.wav", durationSec: 100 },
+        blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
         settings: legacySettings,
       }));
       expect(parsed.errors).toEqual([]);
@@ -108,9 +137,10 @@ describe("generator settings validation", () => {
       ["right", "right"],
     ] as const)("migrates legacy %s channel projects to %s analysis", (mainChannel, expected) => {
       const parsed = parseProjectJson(JSON.stringify({
-        version: 1,
+        version: 2,
         audio: { fileName: "legacy.wav", durationSec: 100 },
         blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
         settings: legacySettings(mainChannel),
       }));
       expect(parsed.errors).toEqual([]);
@@ -120,18 +150,20 @@ describe("generator settings validation", () => {
 
     it("rejects invalid analysis source and output suffix in project settings", () => {
       const invalidMain = parseProjectJson(JSON.stringify({
-        version: 1,
+        version: 2,
         audio: { fileName: "x.wav", durationSec: 100 },
         blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
         settings: { ...DEFAULT_SETTINGS, analysisSource: "sideways" },
       }));
       expect(invalidMain.project).toBeNull();
       expect(invalidMain.errors.join("\n")).toContain("解析ソース");
 
       const invalidSuffix = parseProjectJson(JSON.stringify({
-        version: 1,
+        version: 2,
         audio: { fileName: "x.wav", durationSec: 100 },
         blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
         settings: { ...DEFAULT_SETTINGS, outputSuffix: 123 },
       }));
       expect(invalidSuffix.project).toBeNull();
@@ -140,9 +172,10 @@ describe("generator settings validation", () => {
 
     it("rejects invalid legacy channel values instead of migrating them", () => {
       const parsed = parseProjectJson(JSON.stringify({
-        version: 1,
+        version: 2,
         audio: { fileName: "x.wav", durationSec: 100 },
         blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
         settings: {
           ...legacySettings("auto"),
           mainChannel: "surround",
@@ -217,9 +250,10 @@ describe("persisted settings validation", () => {
         if (!persistedSettings) throw new Error("Valid persisted settings were rejected.");
 
         const parsedProject = parseProjectJson(JSON.stringify({
-          version: 1,
+          version: 2,
           audio: { fileName: rawAudio.fileName, durationSec: rawAudio.durationSec },
           blocks,
+          definitions: cloneBuiltInDefinitions(),
           settings: sourceSettings,
         }));
         expect(parsedProject.errors).toEqual([]);
@@ -257,7 +291,7 @@ describe("persisted settings validation", () => {
       const combined = results.get("combined")!;
       const left = results.get("left")!;
       const right = results.get("right")!;
-      const leftSpeechFrame = 15;
+      const leftSpeechFrame = 25;
       const rightSpeechFrame = 55;
 
       expect(combined.analysis.frames[leftSpeechFrame].voiceActive).toBe(true);

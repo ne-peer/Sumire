@@ -5,7 +5,7 @@
  * - `normal`: Standard movement (guide: 40-60)
  * - `finish`: Strong movement for climax/finish sections (guide: 60-80)
  */
-export type BlockType = "stop" | "tease" | "normal" | "finish";
+export type BlockType = "stop" | "tease" | "normal" | "climax" | "finish";
 
 /**
  * Origin of a block's definition or last structural edit.
@@ -18,6 +18,8 @@ export type BlockSource = "default" | "manual" | "context-assist";
 export interface Block {
   id: string;
   type: BlockType;
+  /** Stable Stage 16 definition reference. The type field remains a temporary UI adapter. */
+  definitionId?: string;
   startSec: number;
   endSec: number;
   source: BlockSource;
@@ -42,6 +44,7 @@ export const BLOCK_TYPES: readonly BlockType[] = [
   "stop",
   "tease",
   "normal",
+  "climax",
   "finish",
 ] as const;
 
