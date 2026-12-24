@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { BLOCK_TYPES, type Block, type BlockType } from "../blocks/types";
+import type { Block } from "../blocks/types";
+import type { BlockDefinition } from "../blocks/definitions";
 import {
   BLOCK_COLORS,
   BLOCK_LABELS,
@@ -7,17 +8,17 @@ import {
   formatTime,
 } from "./format";
 import {
-  blockTypeIndex,
   isBlockTypeActivationKey,
   moveBlockTypeIndex,
 } from "./blockTypeDropdown";
 
 interface BlockLaneProps {
   blocks: readonly Block[];
+  definitions: readonly BlockDefinition[];
   selectedBlockId: string | null;
   canUndo: boolean;
   onSelectBlock: (id: string) => void;
-  onChangeBlockType: (blockId: string, newType: BlockType) => void;
+  onChangeDefinition: (blockId: string, definitionId: string) => void;
   onSplitBlock: (blockId: string, splitSec: number) => void;
   onMergeWithNext: (firstIndex: number) => void;
   onDeleteBlock: (blockId: string) => void;
@@ -28,10 +29,11 @@ interface BlockLaneProps {
 
 export function BlockLane({
   blocks,
+  definitions,
   selectedBlockId,
   canUndo,
   onSelectBlock,
-  onChangeBlockType,
+  onChangeDefinition,
   onSplitBlock,
   onMergeWithNext,
   onDeleteBlock,
@@ -49,11 +51,12 @@ export function BlockLane({
 
   useEffect(() => {
     if (selectedBlock) {
-      setBlockTypeActiveIndex(
-        blockTypeIndex(BLOCK_TYPES, selectedBlock.type),
+      const index = definitions.findIndex((definition) =>
+        definition.id === selectedBlock.definitionId
       );
+      setBlockTypeActiveIndex(index >= 0 ? index : 0);
     }
-  }, [selectedBlock?.type]);
+  }, [selectedBlock?.definitionId, definitions]);
 
   useEffect(() => {
     if (!blockTypeMenuOpen) return;
@@ -132,7 +135,7 @@ export function BlockLane({
                       moveBlockTypeIndex(
                         current,
                         arrowKey,
-                        BLOCK_TYPES.length,
+                        definitions.length,
                       ),
                     );
                     return;
@@ -140,8 +143,8 @@ export function BlockLane({
                   if (isBlockTypeActivationKey(event.key)) {
                     event.preventDefault();
                     if (blockTypeMenuOpen) {
-                      const type = BLOCK_TYPES[blockTypeActiveIndex];
-                      onChangeBlockType(selectedBlock.id, type);
+                      const definition = definitions[blockTypeActiveIndex];
+                      if (definition) onChangeDefinition(selectedBlock.id, definition.id);
                       setBlockTypeMenuOpen(false);
                     } else {
                       setBlockTypeMenuOpen(true);
@@ -152,11 +155,17 @@ export function BlockLane({
               >
                 <span
                   className="block-type-swatch"
-                  style={{ backgroundColor: BLOCK_COLORS[selectedBlock.type] }}
+                  style={{
+                    backgroundColor: definitions.find((definition) =>
+                      definition.id === selectedBlock.definitionId
+                    )?.color ?? BLOCK_COLORS[selectedBlock.type],
+                  }}
                   aria-hidden="true"
                 />
                 <span className="block-type-control__label">
-                  {BLOCK_LABELS[selectedBlock.type]}
+                  {definitions.find((definition) =>
+                    definition.id === selectedBlock.definitionId
+                  )?.name ?? BLOCK_LABELS[selectedBlock.type]}
                 </span>
                 <span className="block-type-control__chevron" aria-hidden="true">
                   ▾
@@ -169,25 +178,25 @@ export function BlockLane({
                   role="listbox"
                   aria-label="ブロック種別"
                 >
-                  {BLOCK_TYPES.map((type, index) => (
+                  {definitions.map((definition, index) => (
                     <button
                       type="button"
                       role="option"
-                      aria-selected={type === selectedBlock.type}
+                      aria-selected={definition.id === selectedBlock.definitionId}
                       className={`block-type-option${index === blockTypeActiveIndex ? " block-type-option--active" : ""}`}
-                      key={type}
+                      key={definition.id}
                       onMouseEnter={() => setBlockTypeActiveIndex(index)}
                       onClick={() => {
-                        onChangeBlockType(selectedBlock.id, type);
+                        onChangeDefinition(selectedBlock.id, definition.id);
                         setBlockTypeMenuOpen(false);
                       }}
                     >
                       <span
                         className="block-type-swatch"
-                        style={{ backgroundColor: BLOCK_COLORS[type] }}
+                        style={{ backgroundColor: definition.color }}
                         aria-hidden="true"
                       />
-                      <span>{BLOCK_LABELS[type]}</span>
+                      <span>{definition.name}</span>
                     </button>
                   ))}
                 </div>
@@ -280,9 +289,15 @@ export function BlockLane({
                 <td>
                   <span
                     className="color-dot"
-                    style={{ backgroundColor: BLOCK_COLORS[block.type] }}
+                    style={{
+                      backgroundColor: definitions.find((definition) =>
+                        definition.id === block.definitionId
+                      )?.color ?? BLOCK_COLORS[block.type],
+                    }}
                   />
-                  {BLOCK_LABELS[block.type]}
+                  {definitions.find((definition) =>
+                    definition.id === block.definitionId
+                  )?.name ?? BLOCK_LABELS[block.type]}
                 </td>
                 <td>{formatTime(block.startSec)}</td>
                 <td>{formatTime(block.endSec)}</td>

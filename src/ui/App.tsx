@@ -5,7 +5,6 @@ import { decodeLocalAudio } from "../audio/decode";
 import type { RawAudioAnalysis } from "../audio/types";
 import { createDefaultBlocks } from "../blocks/defaultBlocks";
 import {
-  changeBlockType,
   convertRangeToStop,
   deleteBlock,
   mergeAdjacentBlocks,
@@ -13,12 +12,20 @@ import {
   splitBlock,
   validateBlocks,
 } from "../blocks/editBlocks";
-import type { Block, BlockType } from "../blocks/types";
+import type { Block } from "../blocks/types";
 import {
   cloneBuiltInDefinitions,
+  createRandomPlacements,
+  createUserDefinition,
+  duplicateBlockDefinition,
+  forceDeleteBlockDefinition,
   getUsedDefinitions,
   parseBlockSettingsFile,
+  replaceMissingPlacementsWithStop,
+  reorderBlockDefinitions,
+  serializeBlockSettingsFile,
   type BlockDefinition,
+  updateBlockDefinition,
 } from "../blocks/definitions";
 import { generateMotion } from "../motion/renderMotion";
 import { prepareCsvExport } from "../csv/exportMotion";
@@ -42,6 +49,7 @@ import {
 import { BlockLane } from "./BlockLane";
 import { formatPercent, formatTime } from "./format";
 import { SettingsPanel } from "./SettingsPanel";
+import { DefinitionEditor } from "./DefinitionEditor";
 import { StatsPanel } from "./StatsPanel";
 import { Waveform, type TimeRange } from "./Waveform";
 
@@ -139,6 +147,7 @@ export function App() {
   const playheadUpdateRef = useRef(0);
   const dragStartBlocksRef = useRef<Block[] | null>(null);
   const boundaryDragMovedRef = useRef(false);
+  const randomPlacementRevisionRef = useRef(1);
 
   const [rawAudio, setRawAudio] = useState<RawAudioAnalysis | null>(null);
   const [blocks, setBlocks] = useState<Block[]>([]);
@@ -299,6 +308,116 @@ export function App() {
     }
   };
 
+  const handleUpdateDefinition = (
+    definitionId: string,
+    patch: Partial<Omit<BlockDefinition, "id" | "builtIn">>,
+  ) => {
+    setBlockDefinitions((current) =>
+      updateBlockDefinition(current, definitionId, patch),
+    );
+  };
+
+  const handleCreateDefinition = () => {
+    setBlockDefinitions((current) => createUserDefinition(current));
+  };
+
+  const handleDuplicateDefinition = (definitionId: string) => {
+    setBlockDefinitions((current) =>
+      duplicateBlockDefinition(current, definitionId),
+    );
+  };
+
+  const handleDeleteDefinition = (definitionId: string) => {
+    const target = blockDefinitions.find((definition) => definition.id === definitionId);
+    if (!target || target.builtIn) return;
+    const usedCount = blocks.filter((block) => block.definitionId === definitionId).length;
+    const confirmed = window.confirm(
+      usedCount > 0
+        ? `この定義は現在の配置で ${usedCount} 件使用されています。削除すると該当配置を停止ブロックへ置き換えます。続行しますか？`
+        : "この定義を削除しますか？",
+    );
+    if (!confirmed) return;
+    const result = forceDeleteBlockDefinition(
+      blockDefinitions,
+      blocks,
+      definitionId,
+    );
+    pushUndo(blocks);
+    setBlockDefinitions(result.definitions);
+    setBlocks(result.placements);
+    setSelectedBlockId(result.placements[0]?.id ?? null);
+  };
+
+  const handleReorderDefinition = (fromIndex: number, toIndex: number) => {
+    setBlockDefinitions((current) =>
+      reorderBlockDefinitions(current, fromIndex, toIndex),
+    );
+  };
+
+  const handleExportDefinitions = () => {
+    downloadText(
+      "sumire-block-definitions.ufodef.json",
+      serializeBlockSettingsFile(blockDefinitions),
+      "application/json;charset=utf-8",
+    );
+  };
+
+  const handleImportDefinitions = (nextDefinitions: BlockDefinition[]) => {
+    const validIds = new Set(nextDefinitions.map((definition) => definition.id));
+    const missing = blocks.filter((block) =>
+      block.definitionId && !validIds.has(block.definitionId),
+    );
+    const message = missing.length > 0
+      ? `この定義ファイルでは ${missing.length} 件の配置が参照先を失います。該当配置を停止ブロックへ置き換えますか？`
+      : "現在のブロック定義を、このファイルの内容で完全に置き換えますか？";
+    if (!window.confirm(message)) return;
+    pushUndo(blocks);
+    setBlockDefinitions(nextDefinitions);
+    if (missing.length > 0) {
+      setBlocks(replaceMissingPlacementsWithStop(blocks, validIds));
+    }
+  };
+
+  const handleChangeDefinition = (blockId: string, definitionId: string) => {
+    const definition = blockDefinitions.find((item) => item.id === definitionId);
+    if (!definition) return;
+    const type =
+      definition.id === "builtin-stop" ? "stop"
+      : definition.id === "builtin-tease" ? "tease"
+      : definition.id === "builtin-normal" ? "normal"
+      : definition.id === "builtin-climax" ? "climax"
+      : definition.id === "builtin-finish" ? "finish"
+      : "tease";
+    applyBlockEdit(blocks.map((block) =>
+      block.id === blockId
+        ? { ...block, definitionId, type, source: "manual" as const, confidence: null }
+        : block,
+    ));
+  };
+
+  const handleRandomPlacement = (
+    selectedIds: string[],
+    lengthSec: number,
+    allowDuplicates: boolean,
+  ) => {
+    if (!analysis) return;
+    if (!window.confirm(
+      "現在の全配置をランダム配置で置き換えます。元の配置はUndoで復元できます。続行しますか？",
+    )) return;
+    const next = createRandomPlacements({
+      durationSec: analysis.durationSec,
+      placementLengthSec: lengthSec,
+      selectedDefinitionIds: selectedIds,
+      definitions: blockDefinitions,
+      allowDuplicates,
+      randomSeed: randomPlacementRevisionRef.current++,
+    });
+    if (next.length === 0) return;
+    pushUndo(blocks);
+    setBlocks(next);
+    setSelectedBlockId(next[0]?.id ?? null);
+  };
+
   const handleUndo = () => {
     setPastBlocks((prev) => {
       if (prev.length === 0) return prev;
@@ -358,6 +477,7 @@ export function App() {
         }
         nextSettings = projectToRestore.settings;
         restoredBlocks = projectToRestore.blocks;
+        setBlockDefinitions(projectToRestore.definitions);
       }
 
       const defaultBlocks = restoredBlocks ?? createDefaultBlocks(decoded.durationSec);
@@ -986,7 +1106,7 @@ export function App() {
                       <span
                         className="speed-meter__needle"
                         style={{
-                          left: `${50 + (currentMotion.signedSpeed / 90) * 45}%`,
+                          left: `${50 + (currentMotion.signedSpeed / 100) * 45}%`,
                         }}
                       />
                     </div>
@@ -1061,6 +1181,7 @@ export function App() {
                 channelCount={analysis.channelCount}
                 frameTrace={motion.frameTrace}
                 blocks={blocks}
+                definitions={blockDefinitions}
                 durationSec={analysis.durationSec}
                 selection={selection}
                 onSelectionChange={setSelection}
@@ -1078,12 +1199,11 @@ export function App() {
 
               <BlockLane
                 blocks={blocks}
+                definitions={blockDefinitions}
                 selectedBlockId={selectedBlockId}
                 canUndo={pastBlocks.length > 0}
                 onSelectBlock={setSelectedBlockId}
-                onChangeBlockType={(blockId: string, newType: BlockType) =>
-                  applyBlockEdit(changeBlockType(blocks, blockId, newType))
-                }
+                onChangeDefinition={handleChangeDefinition}
                 onSplitBlock={(blockId: string, splitSec: number) =>
                   applyBlockEdit(splitBlock(blocks, blockId, splitSec))
                 }
@@ -1098,6 +1218,22 @@ export function App() {
                 onStopAtPlayhead={handleStopAtPlayhead}
               />
             </section>
+
+            {analysis && (
+              <DefinitionEditor
+                definitions={blockDefinitions}
+                placements={blocks}
+                durationSec={analysis.durationSec}
+                onUpdate={handleUpdateDefinition}
+                onCreate={handleCreateDefinition}
+                onDuplicate={handleDuplicateDefinition}
+                onDelete={handleDeleteDefinition}
+                onReorder={handleReorderDefinition}
+                onImport={handleImportDefinitions}
+                onExport={handleExportDefinitions}
+                onRandomPlacement={handleRandomPlacement}
+              />
+            )}
 
             <StatsPanel stats={motion.stats} validation={motion.validation} />
 
@@ -1131,7 +1267,7 @@ export function App() {
               <h3 className="stats-subheading">MVP受け入れチェック</h3>
               <ul className="acceptance-list">
                 <li>ローカル読み込み: <strong>対応</strong></li>
-                <li>初期ブロック 30/30/40 (焦らし/通常/フィニッシュ): <strong>{blocks.length === 3 && blocks[0].type === "tease" && blocks[1].type === "normal" && blocks[2].type === "finish" ? "現在は一致" : "編集済み"}</strong></li>
+                <li>初期配置 20/20/20/20/10/10: <strong>{blocks.length === 6 && blocks[0].type === "stop" && blocks[1].type === "tease" && blocks[2].type === "normal" && blocks[3].type === "climax" && blocks[4].type === "finish" && blocks[5].type === "stop" ? "現在は一致" : "編集済み"}</strong></li>
                 <li>ブロック境界・種別・範囲編集: <strong>対応</strong></li>
                 <li>数値設定入力: <strong>{validateGeneratorSettings(settings).length === 0 ? "有効" : "警告あり"}</strong></li>
                 <li>統計表示: <strong>対応</strong></li>

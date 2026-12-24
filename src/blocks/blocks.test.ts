@@ -18,6 +18,8 @@ import {
   reorderBlockDefinitions,
   parseBlockSettingsFile,
   serializeBlockSettingsFile,
+  canUseRandomPlacement,
+  createRandomPlacements,
   updateBlockDefinition,
   validateBlockDefinitions,
 } from "./definitions";
@@ -52,6 +54,55 @@ describe("createDefaultBlocks", () => {
       expect(blocks.length).toBeGreaterThan(0);
       expect(validateBlocks(blocks, duration)).toEqual([]);
     }
+  });
+});
+
+describe("Stage 18 random placement", () => {
+  it("uses an equal pool, avoids consecutive definitions by default, and keeps a remainder", () => {
+    const definitions = [...BUILTIN_BLOCK_DEFINITIONS];
+    const ids = ["builtin-stop", "builtin-tease", "builtin-normal"];
+    const blocks = createRandomPlacements({
+      durationSec: 47,
+      placementLengthSec: 15,
+      selectedDefinitionIds: ids,
+      definitions,
+      randomSeed: 1234,
+    });
+    expect(validateBlocks(blocks, 47)).toEqual([]);
+    expect(blocks).toHaveLength(4);
+    expect(blocks[3].endSec - blocks[3].startSec).toBe(2);
+    for (let i = 1; i < blocks.length; i += 1) {
+      expect(blocks[i].definitionId).not.toBe(blocks[i - 1].definitionId);
+    }
+  });
+
+  it("allows consecutive draws and redraws with a separate random seed", () => {
+    const definitions = [...BUILTIN_BLOCK_DEFINITIONS];
+    const ids = ["builtin-tease", "builtin-normal"];
+    const first = createRandomPlacements({
+      durationSec: 100,
+      placementLengthSec: 10,
+      selectedDefinitionIds: ids,
+      definitions,
+      allowDuplicates: true,
+      randomSeed: 10,
+    });
+    const second = createRandomPlacements({
+      durationSec: 100,
+      placementLengthSec: 10,
+      selectedDefinitionIds: ids,
+      definitions,
+      allowDuplicates: true,
+      randomSeed: 11,
+    });
+    expect(first).not.toEqual(second);
+  });
+
+  it("requires at least two unique selected definitions", () => {
+    expect(canUseRandomPlacement([])).toBe(false);
+    expect(canUseRandomPlacement(["builtin-stop"])).toBe(false);
+    expect(canUseRandomPlacement(["builtin-stop", "builtin-stop"])).toBe(false);
+    expect(canUseRandomPlacement(["builtin-stop", "builtin-tease"])).toBe(true);
   });
 });
 

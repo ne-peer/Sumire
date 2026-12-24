@@ -4,6 +4,7 @@ import type { Block } from "../blocks/types";
 import type { MotionFrameTrace } from "../motion/renderMotion";
 import { decideWaveformPointerAction } from "../motion/playback";
 import type { MotionEvent } from "../motion/types";
+import type { BlockDefinition } from "../blocks/definitions";
 import {
   BLOCK_COLORS,
   BLOCK_LABELS,
@@ -31,6 +32,7 @@ interface WaveformProps {
   frames: readonly AudioFrame[];
   frameTrace: readonly MotionFrameTrace[];
   blocks: readonly Block[];
+  definitions?: readonly BlockDefinition[];
   durationSec: number;
   channelCount: number;
   selection: TimeRange | null;
@@ -50,7 +52,7 @@ interface WaveformProps {
 const CANVAS_HEIGHT = 240;
 const BLOCK_LABEL_HEIGHT = 28;
 const MIN_MAIN_WIDTH = 200;
-const SPEED_MAX = 90;
+const SPEED_MAX = 100;
 const SPEED_PLOT_TOP = 164;
 const SPEED_PLOT_BOTTOM = CANVAS_HEIGHT - 12;
 
@@ -87,6 +89,7 @@ function roundedRect(
 function OverviewMap({
   frames,
   blocks,
+  definitions,
   durationSec,
   channelCount,
   playheadTime,
@@ -96,6 +99,7 @@ function OverviewMap({
 }: {
   frames: readonly AudioFrame[];
   blocks: readonly Block[];
+  definitions: readonly BlockDefinition[];
   durationSec: number;
   channelCount: number;
   playheadTime: number;
@@ -293,7 +297,11 @@ function OverviewMap({
               style={{
                 left: `${(block.startSec / durationSec) * 100}%`,
                 width: `${((block.endSec - block.startSec) / durationSec) * 100}%`,
-                backgroundColor: rgbaFromHex(BLOCK_COLORS[block.type], 0.3),
+                backgroundColor: rgbaFromHex(
+                  definitions.find((definition) => definition.id === block.definitionId)?.color
+                    ?? BLOCK_COLORS[block.type],
+                  0.3,
+                ),
               }}
             />
           ))}
@@ -338,6 +346,7 @@ export function Waveform({
   frames,
   frameTrace,
   blocks,
+  definitions = [],
   durationSec,
   channelCount,
   selection,
@@ -472,7 +481,11 @@ export function Waveform({
       if (end <= start) continue;
       const left = xForTime(start);
       const right = xForTime(end);
-      ctx.fillStyle = rgbaFromHex(BLOCK_COLORS[block.type], 0.2);
+      ctx.fillStyle = rgbaFromHex(
+        definitions.find((definition) => definition.id === block.definitionId)?.color
+          ?? BLOCK_COLORS[block.type],
+        0.2,
+      );
       roundedRect(ctx, left + 2, bandTop, Math.max(1, right - left - 4), bandHeight, 8);
       ctx.fill();
     }
@@ -779,6 +792,7 @@ export function Waveform({
         <OverviewMap
           frames={frames}
           blocks={blocks}
+          definitions={definitions}
           durationSec={durationSec}
           channelCount={channelCount}
           playheadTime={playheadTime}
@@ -797,7 +811,7 @@ export function Waveform({
             : "波形（薄: Peak / 濃: RMS）"}
         </span>
         {referenceStyle.generated && (
-          <span className="legend-item legend-item--speed">生成スピード (0–90)</span>
+          <span className="legend-item legend-item--speed">生成スピード (0–100)</span>
         )}
         {referenceEvents && referenceStyle.referenceDashed && (
           <span className="legend-item legend-item--reference legend-item--reference-dashed">
@@ -895,15 +909,17 @@ export function Waveform({
                 style={{
                   left: `${left}%`,
                   width: `${blockWidth}%`,
-                  backgroundColor: BLOCK_COLORS[block.type],
+                  backgroundColor: definitions.find((definition) =>
+                    definition.id === block.definitionId
+                  )?.color ?? BLOCK_COLORS[block.type],
                   color: BLOCK_TEXT_COLORS[block.type],
                 }}
-                title={`#${index + 1} ${BLOCK_LABELS[block.type]}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
-                aria-label={`ブロック ${index + 1}: ${BLOCK_LABELS[block.type]}、${formatTime(block.startSec)}から${formatTime(block.endSec)}`}
+                title={`#${index + 1} ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? BLOCK_LABELS[block.type]}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
+                aria-label={`ブロック ${index + 1}: ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? BLOCK_LABELS[block.type]}、${formatTime(block.startSec)}から${formatTime(block.endSec)}`}
                 onClick={() => onSelectBlock(block.id)}
               >
                 {blockWidth * width >= 24
-                  ? `#${index + 1}${showType ? ` ${BLOCK_SHORT_LABELS[block.type]}` : ""}`
+                  ? `#${index + 1}${showType ? ` ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? BLOCK_SHORT_LABELS[block.type]}` : ""}`
                   : null}
               </button>
             );

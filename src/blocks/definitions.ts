@@ -423,3 +423,111 @@ export function getUsedDefinitions(
     .filter((definition) => usedIds.has(definition.id))
     .map((definition) => ({ ...definition }));
 }
+
+export interface RandomPlacementOptions {
+  durationSec: number;
+  placementLengthSec?: number;
+  selectedDefinitionIds: readonly string[];
+  definitions?: readonly BlockDefinition[];
+  allowDuplicates?: boolean;
+  randomSeed?: number;
+}
+
+function randomPlacementType(definition: BlockDefinition): import("./types").Block["type"] {
+  if (definition.id === STOP_DEFINITION_ID) return "stop";
+  if (definition.id === TEASE_DEFINITION_ID) return "tease";
+  if (definition.id === NORMAL_DEFINITION_ID) return "normal";
+  if (definition.id === CLIMAX_DEFINITION_ID) return "climax";
+  if (definition.id === FINISH_DEFINITION_ID) return "finish";
+  return "tease";
+}
+
+export function canUseRandomPlacement(
+  selectedDefinitionIds: readonly string[],
+): boolean {
+  return new Set(selectedDefinitionIds).size >= 2;
+}
+
+export function createRandomPlacements(
+  options: RandomPlacementOptions,
+): import("./types").Block[] {
+  const durationSec = Number.isFinite(options.durationSec)
+    ? Math.max(0, options.durationSec)
+    : 0;
+  const placementLengthSec =
+    Number.isFinite(options.placementLengthSec)
+      ? Math.max(0.1, options.placementLengthSec ?? 15)
+      : 15;
+  const uniqueIds = Array.from(new Set(options.selectedDefinitionIds));
+  if (durationSec <= 0 || uniqueIds.length < 2) return [];
+
+  let seed = options.randomSeed;
+  if (!Number.isFinite(seed)) {
+    seed = typeof crypto !== "undefined" && typeof crypto.getRandomValues === "function"
+      ? crypto.getRandomValues(new Uint32Array(1))[0]
+      : ((Date.now() ^ Math.trunc(performance.now() * 1000)) >>> 0);
+  }
+  let state = (Math.trunc(seed ?? 1) >>> 0) || 1;
+  const next = () => {
+    state = (state + 0x6d2b79f5) >>> 0;
+    let value = state;
+    value = Math.imul(value ^ (value >>> 15), value | 1);
+    value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+    return ((value ^ (value >>> 14)) >>> 0) / 4294967296;
+  };
+
+  const definitionsById = new Map<string, BlockDefinition>();
+  for (const id of uniqueIds) {
+    definitionsById.set(id, {
+      id,
+      name: id,
+      color: "#000000",
+      builtIn: false,
+      speed: 50,
+      pattern: "constant",
+      restDurationSec: 0,
+      restCount: 0,
+      silenceMoves: false,
+      lowSpeed: 40,
+      highSpeed: 80,
+      accelerationIntervalSec: 1,
+      accelerationCycleCount: 4,
+      direction: "right",
+      smoothAcceleration: false,
+      fixedReversalIntervalSec: null,
+    });
+  }
+
+  const selectedDefinitions = uniqueIds
+    .map((id) => options.definitions?.find((definition) => definition.id === id)
+      ?? definitionsById.get(id))
+    .filter((definition): definition is BlockDefinition => Boolean(definition));
+  if (selectedDefinitions.length < 2) return [];
+
+  const blocks: import("./types").Block[] = [];
+  let start = 0;
+  let previousId: string | null = null;
+  let index = 1;
+  while (start < durationSec - 1e-6) {
+    const end = Math.min(durationSec, start + placementLengthSec);
+    let candidates = options.allowDuplicates
+      ? selectedDefinitions
+      : selectedDefinitions.filter((definition) => definition.id !== previousId);
+    if (candidates.length === 0) candidates = selectedDefinitions;
+    const chosen = candidates[Math.floor(next() * candidates.length)];
+    blocks.push({
+      id: `random-block-${index}`,
+      type: randomPlacementType(chosen),
+      definitionId: chosen.id,
+      startSec: Math.round(start * 1000) / 1000,
+      endSec: Math.round(end * 1000) / 1000,
+      source: "manual",
+      confidence: null,
+      note: "",
+    });
+    previousId = chosen.id;
+    start = end;
+    index += 1;
+  }
+  return blocks;
+}

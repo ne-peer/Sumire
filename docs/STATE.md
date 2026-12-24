@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 17 complete; Stage 18 block definition editor next
+- Phase: Stage 18 complete; Stage 19 integration acceptance and cleanup next
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 18 — block definition editor, settings-file UI, and random placement
+- Next task: Stage 19 — integration acceptance and cleanup
 
 ## Current decisions
 
@@ -27,6 +27,35 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
 - Design redesign remains postponed until the new block model is implemented and evaluated.
 - Stage 18 includes random placement: equal draw from multiple selected definitions, placement length in seconds (default 15), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+
+### 2026-12-24 Stage 18: Block definition editor and settings-file UI
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Added the definition list/editor with name, color, pattern, pattern-specific fields, rest settings, and silence behavior.
+  - Replaced semantic placement selection with a definition-name/color selector backed by stable IDs.
+  - Added create, duplicate, reorder, delete, and confirmed force-delete/stop-placement replacement.
+  - Added block-settings JSON export/import UI with complete validation and missing-placement confirmation.
+  - Added random placement with equal-probability pool selection, default 15-second length, whole-track replacement, final remainder, no-consecutive default, duplicate option, redraw, and Undo.
+  - Preserved the waveform, viewport, playback/simulation, reference CSV, unified intake, and existing split/merge/delete operations.
+- Files changed:
+  - Added `src/ui/DefinitionEditor.tsx`
+  - Updated `src/blocks/definitions.ts`, `src/ui/BlockLane.tsx`, `src/ui/Waveform.tsx`, `src/ui/App.tsx`, `src/index.css`, random-placement tests, and `README.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser smoke check in the local Vite app
+- Test results:
+  - `npm test`: passed — 12 test files, 93 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser: loaded a synthetic 47-second WAV; edited and duplicated a definition; confirmed force deletion replaced placements with stop; random placement produced a 10/10/10/10/7 layout, redraw remained available, and Undo enabled. Settings import replaced the five built-in definitions and removed orphaned custom references.
+- Known issues:
+  - The 200-definition selector is usable by scroll/list, but browser automation did not fill 195 additional definitions in this pass.
+  - Stage 19 is still required to remove transitional semantic block adapters and perform full workflow acceptance.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Implement Stage 19 — integration acceptance and cleanup.
 
 ### 2026-12-24 Stage 17: Pattern motion engine
 
