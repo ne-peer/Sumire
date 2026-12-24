@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { Block } from "../blocks/types";
 import type { BlockDefinition } from "../blocks/definitions";
-import { formatTime } from "./format";
+import { formatTime, readableTextColor } from "./format";
 import { moveDefinitionIndex } from "./definitionDropdown";
 
 interface BlockLaneProps {
@@ -98,7 +98,11 @@ export function BlockLane({
                 backgroundColor:
                   definitions.find((definition) => definition.id === selectedBlock.definitionId)?.color
                   ?? "#9A9A94",
-                color: "#FFFFFF",
+                color: readableTextColor(
+                  definitions.find((definition) =>
+                    definition.id === selectedBlock.definitionId
+                  )?.color ?? "#9A9A94",
+                ),
               }}
             >
               選択中: {formatTime(selectedBlock.startSec)} –{" "}

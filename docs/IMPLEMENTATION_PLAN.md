@@ -558,6 +558,24 @@ Checkpoint: random placement lengths vary within the configured inclusive range 
 
 Suggested commit: `feat: vary random placement lengths`
 
+## Stage 21: Pale-violet light theme and control shapes
+
+Goal: implement the approved light-only design without changing application behavior. Do not add a dark theme or theme switch.
+
+- Introduce semantic CSS theme tokens from SPEC section 25 and remove dark-blue/generic large-radius styling from the light theme.
+- Apply pale-violet paper background, near-white panels, deep-violet ink, thin lavender borders, restrained panel radius, and local serif wordmark treatment.
+- Use pill buttons for primary file/output/random-placement actions and near-square 3 px buttons for editing/definition/table controls. Remove novelty clipped corners if present.
+- Restyle header, intake, playback, waveform editor, overview, integrated labels, block table, definition editor, random placement, settings, reference panel, output/statistics, privacy note, and footer.
+- Preserve DOM workflow order and all pointer, keyboard, dropdown, resize, zoom/pan, drag, and responsive behavior. Prefer CSS and wrapper/class changes.
+- Make waveform/overview/curve canvas colors consume theme tokens while preserving orange generated speed and pink reference semantics.
+- Update tests if needed, Japanese README only if user-visible operation changes, and docs/STATE.md.
+- Browser-check empty/loaded/reference/error/disabled/200-definition states at desktop and narrow widths, including with OS/browser dark preference enabled to confirm the app remains consistently light.
+
+Checkpoint: the light theme matches the approved pale-violet direction and the complete workflow remains functional.
+
+Suggested commit: `style: apply pale-violet light theme`
+
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -596,5 +614,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 18 definition editor UI: routine GUI model; escalate for selector/editor state issues.
 - Stage 19 acceptance/cleanup: routine model; escalate only for integration failures.
 - Stage 20 random placement length range: routine GUI/logic model; escalate only for state synchronization issues.
+- Stage 21 light theme: stronger GUI model; escalate for canvas/theme-token or interaction regressions.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

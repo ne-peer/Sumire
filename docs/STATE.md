@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 20 complete; no further implementation stage specified
+- Phase: Stage 21 complete; no further implementation stage specified
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Real-device validation and tuning; no further implementation stage specified
+- Next task: Real-device tuning and owner feedback
 
 ## Current decisions
 
@@ -25,8 +25,35 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Rest and reversal timing must use seeded bounded variation rather than fixed predictable timing.
 - Block definitions are capped at 200; placements are unlimited. Editing a definition applies to all placements using it.
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
-- Design redesign remains postponed until the new block model is implemented and evaluated.
+- Design direction approved: pale-violet light theme only regardless of OS preference; no dark theme or switch. Preserve vertical workflow order and regroup only where spacious; keep block table/settings/output/statistics. Serif Sumire wordmark, pill primary actions, near-square editing controls, no dark blue or novelty clipped buttons. Optimize block colors and contrast for light surfaces without rewriting user-defined colors.
 - Stage 18 includes random placement: equal draw from multiple selected definitions, placement length range in whole seconds (default minimum 5, maximum 20; equal bounds are fixed length; editing one bound past the other automatically moves the other bound to match), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+
+### 2026-12-24 Stage 21: Pale-violet light theme
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Introduced semantic light-theme CSS tokens and set `color-scheme: light` with a matching HTML meta value.
+  - Replaced the OS-dependent dark override and canvas branches with a single pale-violet light palette.
+  - Applied near-white panels, lavender borders, deep-violet ink, restrained radii, and the local serif Sumire wordmark.
+  - Converted primary file/output/random-placement actions to pills and editing/definition/table controls to 3 px or restrained square radii.
+  - Removed dark blue, blue glow, oversized rounded cards, and mixed dark-mode overrides.
+  - Preserved orange generated curves and pink reference curves; added light-surface text contrast for definitions.
+- Files changed:
+  - Updated `src/index.css`, `src/ui/Waveform.tsx`, `src/ui/BlockLane.tsx`, `src/ui/format.ts`, `index.html`, and `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser smoke check with OS dark preference emulated
+- Test results:
+  - `npm test`: passed — 12 test files, 93 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser: `color-scheme: light`, pale-violet background remained under OS dark preference; 200-definition content loaded and the desktop view remained light. Narrow-width overflow was identified in the definition grid and fixed with a one-column breakpoint.
+- Known issues:
+  - Final screenshots at loaded/playing/reference/error/disabled/200-definition states should be retained as visual QA; browser automation covered the theme and 200-definition narrow breakpoint, but real playback was unavailable in this environment.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Real-device tuning and owner visual feedback.
 
 ### 2026-12-24 Stage 20: Random placement length range
 

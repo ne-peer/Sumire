@@ -794,3 +794,66 @@ Random placement is a quick way to produce a complete editable layout.
 7. Random placement is disabled when fewer than two definitions are selected.
 8. Pressing the action again redraws both definitions and placement lengths across the whole layout. Placement randomness is separate from motion-seed jitter so redraws do not require changing the motion seed.
 9. Tests cover equal-pool selection behavior at the logic level, no-consecutive default, duplicate-allowed option, disabled state below two selections, inclusive length range and defaults, equal minimum/maximum fixed length, automatic range correction in both directions, final remainder, whole-track replacement, redraw, and Undo.
+
+## 25. Visual design: pale-violet light theme
+
+The redesign replaces the generic dark-blue, large-radius AI-default appearance with a Sumire-specific pale-violet identity. It is a presentation change only: audio analysis, block definitions, placements, motion generation, playback, reference CSV behavior, project/settings formats, and CSV export must not change.
+
+### 25.1 Design character
+
+- The application uses one light theme only, regardless of operating-system color scheme: pale-violet paper background, near-white panels, deep violet ink, and restrained lavender rules. Do not add a dark theme or theme switch in this redesign.
+- Pale violet is concentrated in the logo, selection, playhead, focus, and primary actions.
+- Avoid generic SaaS/AI styling: no dark-blue surfaces, blue glow, oversized rounded cards, heavy gradients, or decorative glass over data-dense areas.
+- Panels use approximately 6 px radius, thin borders, and little or no shadow. Waveform and numeric areas remain opaque and readable.
+- The Sumire wordmark may use a locally available serif stack for an editorial accent. UI text, controls, tables, and numbers use the existing system sans-serif stack. Do not load web fonts or other external assets.
+- Preserve the existing circular logo and favicon.
+
+### 25.2 Color tokens
+
+Use CSS custom properties as the single source for light-theme colors. Component CSS and canvas drawing must consume the same semantic tokens rather than duplicating unrelated hard-coded colors. Set `color-scheme: light` and remove or neutralize dark-mode overrides so an OS dark setting cannot produce mixed colors.
+
+Light theme starting palette:
+
+- Background: `#FAF7FD`
+- Panel: `#FFFFFF`
+- Muted panel: `#EEE5F7`
+- Border: `#D8C9E8`
+- Text: `#352743`
+- Muted text: `#7D6D8F`
+- Primary violet: `#8F63BD`
+- Bright violet: `#B789E8`
+- Pale violet: `#DBC6F1`
+
+Dark theme starting palette:
+
+- Background: `#17131D`
+- Panel: `#211A2B`
+- Muted panel: `#282033`
+- Border: `#453856`
+- Text: `#F4EFFA`
+- Muted text: `#B9AAC9`
+- Primary violet: `#9B72CF`
+- Bright violet: `#C9A8EF`
+- Pale violet: `#E5D5FA`
+
+Semantic colors remain distinguishable from the violet identity. Generated speed remains orange, reference CSV remains pink, errors remain red, and valid/success states remain green or another clearly non-error treatment. Optimize built-in block colors, borders, labels, selection, and text contrast for the light theme. Preserve user-defined colors as stored; do not silently rewrite them, but ensure labels and selection remain readable against light surfaces.
+
+### 25.3 Controls and layout
+
+- Primary file/output/random-placement actions use fully rounded pill buttons.
+- Editing actions such as split, stop conversion, merge/delete, reorder, and Undo use ordinary near-square buttons with approximately 3 px radius.
+- Inputs, selects, definition rows, and table controls use approximately 3 px radius. Do not use clipped-corner or other novelty button shapes.
+- Keep the established workflow order: header, file intake, playback/simulation, waveform/block editor, block table, definition editor/settings/random placement, analysis settings, output/statistics, footer.
+- Prefer CSS and wrapper/class changes over DOM reordering. Any layout regrouping must preserve keyboard order, labels, focus visibility, dropdown behavior, table resizing, overview dragging, waveform pointer interactions, and responsive wrapping.
+- The waveform editor remains the visual center. Overview, integrated block labels, stereo lanes, speed/reference curves, selection, boundary handles, and playhead must remain legible on light surfaces.
+- Definition preset buttons must never render white text on a white or near-white background.
+- Preserve the exact privacy note and horizontal footer content.
+
+### 25.4 Acceptance
+
+- The redesign must not alter project JSON, block-settings JSON, definitions, placements, or exported CSV.
+- Verify the same light appearance with the operating system/browser set to both light and dark preferences.
+- Check empty, loaded, playing, selected-range, reference-CSV, error, disabled, and 200-definition states.
+- Check desktop and narrow layouts, keyboard focus, dropdown menus, block-table resizing, overview frame dragging, waveform zoom/pan, definition editing, random placement, settings import/export, project restore, and CSV export.
+- Run the full test suite and production build. Browser screenshots or equivalent visual checks must cover the light theme before completion.
+

@@ -5,7 +5,7 @@ import type { MotionFrameTrace } from "../motion/renderMotion";
 import { decideWaveformPointerAction } from "../motion/playback";
 import type { MotionEvent } from "../motion/types";
 import type { BlockDefinition } from "../blocks/definitions";
-import { formatTime } from "./format";
+import { formatTime, readableTextColor } from "./format";
 import {
   centerViewportOnTime,
   followViewport,
@@ -134,9 +134,7 @@ function OverviewMap({
     canvas.width = Math.floor(width * dpr);
     canvas.height = Math.floor(height * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    const isDark =
-      window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-    ctx.fillStyle = isDark ? "#12161d" : "#f8fafc";
+    ctx.fillStyle = "#f8f5fc";
     ctx.fillRect(0, 0, width, height);
     const peaks = new Float32Array(width);
     for (const frame of frames) {
@@ -151,7 +149,7 @@ function OverviewMap({
           : frame.leftPeak,
       );
     }
-    ctx.fillStyle = isDark ? "rgba(120, 165, 220, 0.6)" : "rgba(47, 93, 143, 0.55)";
+    ctx.fillStyle = "rgba(119, 87, 154, 0.55)";
     const midY = height / 2;
     for (let x = 0; x < width; x += 1) {
       const barHeight = peaks[x] * (midY - 4);
@@ -441,25 +439,15 @@ export function Waveform({
     canvas.height = Math.floor(CANVAS_HEIGHT * dpr);
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    const isDark =
-      window.matchMedia?.("(prefers-color-scheme: dark)").matches ?? false;
-    const bgColor = isDark ? "#12161d" : "#f8fafc";
-    const gridColor = isDark ? "#263040" : "#e2e8f0";
-    const peakColor = isDark
-      ? "rgba(120, 165, 220, 0.4)"
-      : "rgba(59, 110, 165, 0.35)";
-    const rmsColor = isDark
-      ? "rgba(120, 175, 240, 0.85)"
-      : "rgba(47, 93, 143, 0.85)";
-    const vadColor = isDark
-      ? "rgba(34, 197, 94, 0.35)"
-      : "rgba(22, 163, 74, 0.35)";
-    const speedLineColor = isDark ? "#fb923c" : "#ea580c";
-    const referenceLineColor = isDark ? "#f09ab8" : "#c23f72";
-    const selectionFill = isDark
-      ? "rgba(239, 68, 68, 0.25)"
-      : "rgba(220, 38, 38, 0.18)";
-    const selectionStroke = isDark ? "#f87171" : "#dc2626";
+    const bgColor = "#f8f5fc";
+    const gridColor = "#d8c9e8";
+    const peakColor = "rgba(119, 87, 154, 0.35)";
+    const rmsColor = "rgba(91, 61, 125, 0.85)";
+    const vadColor = "rgba(22, 163, 74, 0.35)";
+    const speedLineColor = "#ea580c";
+    const referenceLineColor = "#c23f72";
+    const selectionFill = "rgba(220, 38, 38, 0.18)";
+    const selectionStroke = "#dc2626";
 
     ctx.fillStyle = bgColor;
     ctx.fillRect(0, 0, width, CANVAS_HEIGHT);
@@ -560,7 +548,7 @@ export function Waveform({
         laneHalfHeight,
       );
     }
-    ctx.fillStyle = isDark ? "#94a3b8" : "#64748b";
+    ctx.fillStyle = "#7d6d8f";
     ctx.font = "10px system-ui, sans-serif";
     ctx.textAlign = "left";
     ctx.fillText("L", 5, waveformTop + 11);
@@ -654,9 +642,7 @@ export function Waveform({
         }
       }
 
-      ctx.fillStyle = isDark
-        ? "rgba(251, 146, 60, 0.14)"
-        : "rgba(234, 88, 12, 0.12)";
+      ctx.fillStyle = "rgba(234, 88, 12, 0.12)";
       ctx.beginPath();
       let startedUpper = false;
       for (let x = 0; x < width; x += 1) {
@@ -715,7 +701,7 @@ export function Waveform({
       playheadTime <= viewport.endSec
     ) {
       const px = xForTime(playheadTime);
-      ctx.strokeStyle = isDark ? "#fef08a" : "#b45309";
+      ctx.strokeStyle = "#8f63bd";
       ctx.lineWidth = 2;
       ctx.beginPath();
       ctx.moveTo(px + 0.5, 0);
@@ -906,7 +892,11 @@ export function Waveform({
                   backgroundColor: definitions.find((definition) =>
                     definition.id === block.definitionId
                   )?.color ?? "#9A9A94",
-                  color: "#FFFFFF",
+                  color: readableTextColor(
+                    definitions.find((definition) =>
+                      definition.id === block.definitionId
+                    )?.color ?? "#9A9A94",
+                  ),
                 }}
                 title={`#${index + 1} ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? "定義なし"}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
                 aria-label={`ブロック ${index + 1}: ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? "定義なし"}、${formatTime(block.startSec)}から${formatTime(block.endSec)}`}
