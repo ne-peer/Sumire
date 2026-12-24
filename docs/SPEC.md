@@ -786,10 +786,11 @@ Validation must cover definition count, stable IDs, built-in deletion protection
 Random placement is a quick way to produce a complete editable layout.
 
 1. The user selects multiple block definitions as the draw pool. Selection uses equal probability with no weights.
-2. The user sets one placement length in seconds; default is 15 seconds.
-3. Executing random placement replaces placements across the whole waveform after confirmation. Undo restores the previous placements.
-4. The final remainder shorter than the configured length remains as one shorter placement; do not redistribute the whole track to equal lengths.
-5. By default, the same definition is not drawn consecutively. An allow-duplicates option permits consecutive draws of the same definition.
-6. Random placement is disabled when fewer than two definitions are selected.
-7. Pressing the action again redraws the whole layout. Placement randomness is separate from motion-seed jitter so redraws do not require changing the motion seed.
-8. Tests cover equal-pool selection behavior at the logic level, no-consecutive default, duplicate-allowed option, disabled state below two selections, configured length, final remainder, whole-track replacement, and Undo.
+2. The user sets minimum and maximum placement lengths in whole seconds; defaults are 5 seconds and 20 seconds. Each placement length is drawn uniformly in 1-second steps from the inclusive minimum–maximum range. Equal minimum and maximum values produce the previous fixed-length behavior.
+3. If editing the minimum makes it greater than the maximum, automatically raise the maximum to the entered minimum. If editing the maximum makes it smaller than the minimum, automatically lower the minimum to the entered maximum. Do not leave an invalid range or require a separate correction.
+4. Executing random placement replaces placements across the whole waveform after confirmation. Undo restores the previous placements.
+5. The final remainder shorter than the drawn or minimum length remains as one shorter placement; do not redistribute the whole track to equal lengths.
+6. By default, the same definition is not drawn consecutively. An allow-duplicates option permits consecutive draws of the same definition.
+7. Random placement is disabled when fewer than two definitions are selected.
+8. Pressing the action again redraws both definitions and placement lengths across the whole layout. Placement randomness is separate from motion-seed jitter so redraws do not require changing the motion seed.
+9. Tests cover equal-pool selection behavior at the logic level, no-consecutive default, duplicate-allowed option, disabled state below two selections, inclusive length range and defaults, equal minimum/maximum fixed length, automatic range correction in both directions, final remainder, whole-track replacement, redraw, and Undo.

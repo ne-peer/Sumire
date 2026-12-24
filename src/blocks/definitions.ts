@@ -426,7 +426,8 @@ export function getUsedDefinitions(
 
 export interface RandomPlacementOptions {
   durationSec: number;
-  placementLengthSec?: number;
+  minPlacementLengthSec?: number;
+  maxPlacementLengthSec?: number;
   selectedDefinitionIds: readonly string[];
   definitions?: readonly BlockDefinition[];
   allowDuplicates?: boolean;
@@ -439,16 +440,32 @@ export function canUseRandomPlacement(
   return new Set(selectedDefinitionIds).size >= 2;
 }
 
+export function correctRandomPlacementRange(
+  minLengthSec: number,
+  maxLengthSec: number,
+  edited: "minimum" | "maximum",
+): { minLengthSec: number; maxLengthSec: number } {
+  let min = Number.isInteger(minLengthSec) ? Math.max(1, minLengthSec) : 5;
+  let max = Number.isInteger(maxLengthSec) ? Math.max(1, maxLengthSec) : 20;
+  if (edited === "minimum" && min > max) max = min;
+  if (edited === "maximum" && max < min) min = max;
+  return { minLengthSec: min, maxLengthSec: max };
+}
+
 export function createRandomPlacements(
   options: RandomPlacementOptions,
 ): import("./types").Block[] {
   const durationSec = Number.isFinite(options.durationSec)
     ? Math.max(0, options.durationSec)
     : 0;
-  const placementLengthSec =
-    Number.isFinite(options.placementLengthSec)
-      ? Math.max(0.1, options.placementLengthSec ?? 15)
-      : 15;
+  const rawMin = options.minPlacementLengthSec ?? 5;
+  const rawMax = options.maxPlacementLengthSec ?? 20;
+  const minPlacementLengthSec =
+    Number.isFinite(rawMin) ? Math.max(1, Math.round(rawMin)) : 5;
+  const maxPlacementLengthSec =
+    Number.isFinite(rawMax) ? Math.max(minPlacementLengthSec, Math.round(rawMax)) : minPlacementLengthSec;
+  const normalizedMin = Math.min(minPlacementLengthSec, maxPlacementLengthSec);
+  const normalizedMax = Math.max(minPlacementLengthSec, maxPlacementLengthSec);
   const uniqueIds = Array.from(new Set(options.selectedDefinitionIds));
   if (durationSec <= 0 || uniqueIds.length < 2) return [];
 
@@ -500,6 +517,10 @@ export function createRandomPlacements(
   let previousId: string | null = null;
   let index = 1;
   while (start < durationSec - 1e-6) {
+    const placementLengthSec =
+      normalizedMin === normalizedMax
+        ? normalizedMin
+        : normalizedMin + Math.floor(next() * (normalizedMax - normalizedMin + 1));
     const end = Math.min(durationSec, start + placementLengthSec);
     let candidates = options.allowDuplicates
       ? selectedDefinitions

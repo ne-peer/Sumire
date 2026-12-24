@@ -389,7 +389,8 @@ export function App() {
 
   const handleRandomPlacement = (
     selectedIds: string[],
-    lengthSec: number,
+    minLengthSec: number,
+    maxLengthSec: number,
     allowDuplicates: boolean,
   ) => {
     if (!analysis) return;
@@ -398,7 +399,8 @@ export function App() {
     )) return;
     const next = createRandomPlacements({
       durationSec: analysis.durationSec,
-      placementLengthSec: lengthSec,
+      minPlacementLengthSec: minLengthSec,
+      maxPlacementLengthSec: maxLengthSec,
       selectedDefinitionIds: selectedIds,
       definitions: blockDefinitions,
       allowDuplicates,

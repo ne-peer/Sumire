@@ -542,6 +542,22 @@ Checkpoint: complete edit-listen-simulate-export workflow uses only the new bloc
 Suggested commit: `refactor: complete stimulation block model`
 
 
+## Stage 20: Random placement length range
+
+Goal: vary random-placement block lengths instead of splitting the track at one fixed interval.
+
+- Replace the single placement-length input with minimum and maximum whole-second inputs, defaulting to 5 and 20 seconds.
+- Draw each placement length uniformly in 1-second steps from the inclusive range. Equal minimum and maximum values keep fixed-length behavior.
+- If editing the minimum exceeds the maximum, raise the maximum to the entered minimum. If editing the maximum goes below the minimum, lower the minimum to the entered maximum.
+- Keep the final short remainder as one placement; do not redistribute the track.
+- Preserve equal-probability definition selection, no-consecutive default, allow-duplicates option, disabled state below two selections, whole-track confirmation, redraw, and Undo.
+- Update tests, Japanese README, and docs/STATE.md. Browser-check defaults, redraw variation, equal bounds, both automatic corrections, remainder, and Undo.
+- Do not start design redesign in this stage.
+
+Checkpoint: random placement lengths vary within the configured inclusive range and existing random-placement safeguards still work.
+
+Suggested commit: `feat: vary random placement lengths`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -579,5 +595,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 17 pattern motion engine: stronger logic model, High thinking for timing/silence invariants.
 - Stage 18 definition editor UI: routine GUI model; escalate for selector/editor state issues.
 - Stage 19 acceptance/cleanup: routine model; escalate only for integration failures.
+- Stage 20 random placement length range: routine GUI/logic model; escalate only for state synchronization issues.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

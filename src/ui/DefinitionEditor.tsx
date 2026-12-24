@@ -3,6 +3,7 @@ import {
   MAX_BLOCK_DEFINITIONS,
   STOP_DEFINITION_ID,
   canUseRandomPlacement,
+  correctRandomPlacementRange,
   parseBlockSettingsFile,
   type BlockDefinition,
   type BlockPattern,
@@ -20,7 +21,12 @@ interface DefinitionEditorProps {
   onReorder: (fromIndex: number, toIndex: number) => void;
   onImport: (definitions: BlockDefinition[]) => void;
   onExport: () => void;
-  onRandomPlacement: (selectedIds: string[], lengthSec: number, allowDuplicates: boolean) => void;
+  onRandomPlacement: (
+    selectedIds: string[],
+    minLengthSec: number,
+    maxLengthSec: number,
+    allowDuplicates: boolean,
+  ) => void;
 }
 
 export function DefinitionEditor({
@@ -40,7 +46,8 @@ export function DefinitionEditor({
     definitions.find((definition) => definition.id === STOP_DEFINITION_ID)?.id ?? definitions[0]?.id ?? "",
   );
   const [poolIds, setPoolIds] = useState<string[]>([]);
-  const [placementLength, setPlacementLength] = useState("15");
+  const [minPlacementLength, setMinPlacementLength] = useState("5");
+  const [maxPlacementLength, setMaxPlacementLength] = useState("20");
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
 
@@ -83,7 +90,8 @@ export function DefinitionEditor({
   };
 
   const poolCanRun = canUseRandomPlacement(poolIds);
-  const length = Number(placementLength);
+  const minLength = Number(minPlacementLength);
+  const maxLength = Number(maxPlacementLength);
 
   return (
     <section className="panel-card" aria-label="刺激ブロック定義">
@@ -304,13 +312,47 @@ export function DefinitionEditor({
         </div>
         <div className="random-placement__options">
           <label>
-            配置長（秒）
+            最小配置長（秒）
             <input
               type="number"
-              min="0.1"
-              step="0.1"
-              value={placementLength}
-              onChange={(event) => setPlacementLength(event.target.value)}
+              min="1"
+              step="1"
+              value={minPlacementLength}
+              onChange={(event) => {
+                setMinPlacementLength(event.target.value);
+                const entered = Number(event.target.value);
+                if (Number.isInteger(entered) && entered >= 1 &&
+                    entered > maxLength) {
+                  const corrected = correctRandomPlacementRange(
+                    entered,
+                    maxLength,
+                    "minimum",
+                  );
+                  setMaxPlacementLength(String(corrected.maxLengthSec));
+                }
+              }}
+            />
+          </label>
+          <label>
+            最大配置長（秒）
+            <input
+              type="number"
+              min="1"
+              step="1"
+              value={maxPlacementLength}
+              onChange={(event) => {
+                setMaxPlacementLength(event.target.value);
+                const entered = Number(event.target.value);
+                if (Number.isInteger(entered) && entered >= 1 &&
+                    entered < minLength) {
+                  const corrected = correctRandomPlacementRange(
+                    minLength,
+                    entered,
+                    "maximum",
+                  );
+                  setMinPlacementLength(String(corrected.minLengthSec));
+                }
+              }}
             />
           </label>
           <label className="definition-checkbox">
@@ -324,8 +366,21 @@ export function DefinitionEditor({
           <button
             type="button"
             className="primary-button"
-            disabled={!poolCanRun || !Number.isFinite(length) || length <= 0}
-            onClick={() => onRandomPlacement(poolIds, length, allowDuplicates)}
+            disabled={
+              !poolCanRun ||
+              !Number.isInteger(minLength) ||
+              !Number.isInteger(maxLength) ||
+              minLength < 1 ||
+              maxLength < 1
+            }
+            onClick={() =>
+              onRandomPlacement(
+                poolIds,
+                minLength,
+                maxLength,
+                allowDuplicates,
+              )
+            }
           >
             ランダム配置
           </button>

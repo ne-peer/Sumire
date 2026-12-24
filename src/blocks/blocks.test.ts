@@ -18,6 +18,7 @@ import {
   parseBlockSettingsFile,
   serializeBlockSettingsFile,
   canUseRandomPlacement,
+  correctRandomPlacementRange,
   createRandomPlacements,
   updateBlockDefinition,
   validateBlockDefinitions,
@@ -62,7 +63,8 @@ describe("Stage 18 random placement", () => {
     const ids = ["builtin-stop", "builtin-tease", "builtin-normal"];
     const blocks = createRandomPlacements({
       durationSec: 47,
-      placementLengthSec: 15,
+      minPlacementLengthSec: 15,
+      maxPlacementLengthSec: 15,
       selectedDefinitionIds: ids,
       definitions,
       randomSeed: 1234,
@@ -80,7 +82,8 @@ describe("Stage 18 random placement", () => {
     const ids = ["builtin-tease", "builtin-normal"];
     const first = createRandomPlacements({
       durationSec: 100,
-      placementLengthSec: 10,
+      minPlacementLengthSec: 10,
+      maxPlacementLengthSec: 10,
       selectedDefinitionIds: ids,
       definitions,
       allowDuplicates: true,
@@ -88,7 +91,8 @@ describe("Stage 18 random placement", () => {
     });
     const second = createRandomPlacements({
       durationSec: 100,
-      placementLengthSec: 10,
+      minPlacementLengthSec: 10,
+      maxPlacementLengthSec: 10,
       selectedDefinitionIds: ids,
       definitions,
       allowDuplicates: true,
@@ -102,6 +106,41 @@ describe("Stage 18 random placement", () => {
     expect(canUseRandomPlacement(["builtin-stop"])).toBe(false);
     expect(canUseRandomPlacement(["builtin-stop", "builtin-stop"])).toBe(false);
     expect(canUseRandomPlacement(["builtin-stop", "builtin-tease"])).toBe(true);
+  });
+
+  it("draws whole-second lengths inclusively and keeps a short remainder", () => {
+    const blocks = createRandomPlacements({
+      durationSec: 47,
+      minPlacementLengthSec: 5,
+      maxPlacementLengthSec: 20,
+      selectedDefinitionIds: ["builtin-stop", "builtin-tease"],
+      definitions: [...BUILTIN_BLOCK_DEFINITIONS],
+      randomSeed: 1234,
+      allowDuplicates: true,
+    });
+    expect(validateBlocks(blocks, 47)).toEqual([]);
+    for (const block of blocks.slice(0, -1)) {
+      const length = block.endSec - block.startSec;
+      expect(Number.isInteger(length)).toBe(true);
+      expect(length).toBeGreaterThanOrEqual(5);
+      expect(length).toBeLessThanOrEqual(20);
+    }
+    expect(blocks[blocks.length - 1].endSec - blocks[blocks.length - 1].startSec).toBeLessThan(20);
+  });
+
+  it("corrects crossed ranges in both directions and preserves equal bounds", () => {
+    expect(correctRandomPlacementRange(25, 20, "minimum")).toEqual({
+      minLengthSec: 25,
+      maxLengthSec: 25,
+    });
+    expect(correctRandomPlacementRange(25, 10, "maximum")).toEqual({
+      minLengthSec: 10,
+      maxLengthSec: 10,
+    });
+    expect(correctRandomPlacementRange(12, 12, "minimum")).toEqual({
+      minLengthSec: 12,
+      maxLengthSec: 12,
+    });
   });
 });
 

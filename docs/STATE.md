@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 19 complete; post-MVP tuning/real-device validation next
+- Phase: Stage 20 complete; no further implementation stage specified
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Real-device validation and tuning; no further implementation stage specified unless separately requested
+- Next task: Real-device validation and tuning; no further implementation stage specified
 
 ## Current decisions
 
@@ -26,7 +26,32 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Block definitions are capped at 200; placements are unlimited. Editing a definition applies to all placements using it.
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
 - Design redesign remains postponed until the new block model is implemented and evaluated.
-- Stage 18 includes random placement: equal draw from multiple selected definitions, placement length in seconds (default 15), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+- Stage 18 includes random placement: equal draw from multiple selected definitions, placement length range in whole seconds (default minimum 5, maximum 20; equal bounds are fixed length; editing one bound past the other automatically moves the other bound to match), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+
+### 2026-12-24 Stage 20: Random placement length range
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Replaced the random-placement fixed-length input with whole-second minimum and maximum inputs.
+  - Set defaults to 5 seconds minimum and 20 seconds maximum.
+  - Added inclusive 1-second uniform length drawing and fixed-length behavior when bounds are equal.
+  - Added automatic range correction: raising the minimum above the maximum raises the maximum; lowering the maximum below the minimum lowers the minimum.
+  - Preserved the equal-probability definition pool, no-consecutive default, allow-duplicates option, disabled state below two selections, confirmation, redraw, remainder, and Undo.
+- Files changed:
+  - Updated `src/blocks/definitions.ts`, `src/ui/DefinitionEditor.tsx`, `src/ui/App.tsx`, `src/blocks/blocks.test.ts`, `README.md`, and `docs/STATE.md`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+- Test results:
+  - `npm test`: passed — 12 test files, 93 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser smoke check: defaults 5/20 displayed; editing minimum to 25 raised maximum to 25; editing maximum to 10 lowered minimum to 10; equal 10/10 remained fixed-length; variable redraw produced different 5–20-second layouts; the 47-second track retained a 2-second/3-second remainder; Undo restored the preceding layout.
+- Known issues:
+  - Real-device motion feel, rest packing, preset feel, and random-placement usefulness remain external tuning questions.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Real-device tuning and owner feedback.
 
 ### 2026-12-24 Stage 19: Integration acceptance and cleanup
 
