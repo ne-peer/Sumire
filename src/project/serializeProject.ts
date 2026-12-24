@@ -71,7 +71,7 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
     if (typeof b.id !== "string" ||
         typeof b.note !== "string" ||
         (b.confidence !== null && !isFiniteNumber(b.confidence)) ||
-        !["stop", "tease", "normal", "climax", "finish"].includes(String(b.type)) ||
+        typeof b.definitionId !== "string" ||
         !["default", "manual", "context-assist"].includes(String(b.source)) ||
         !isFiniteNumber(b.startSec) ||
         !isFiniteNumber(b.endSec)) {
@@ -79,8 +79,7 @@ export function parseProjectJson(jsonText: string): ParseProjectResult {
     }
     blocks.push({
       id: b.id,
-      type: b.type as Block["type"],
-      definitionId: typeof b.definitionId === "string" ? b.definitionId : undefined,
+      definitionId: typeof b.definitionId === "string" ? b.definitionId : "",
       startSec: b.startSec,
       endSec: b.endSec,
       source: b.source as Block["source"],

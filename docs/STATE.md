@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-24
-- Phase: Stage 18 complete; Stage 19 integration acceptance and cleanup next
+- Phase: Stage 19 complete; post-MVP tuning/real-device validation next
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 19 — integration acceptance and cleanup
+- Next task: Real-device validation and tuning; no further implementation stage specified unless separately requested
 
 ## Current decisions
 
@@ -27,6 +27,34 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Old project JSON backward compatibility is not required for the new block model. Project JSON will embed used definitions; block-settings files contain definitions only and replace after confirmation.
 - Design redesign remains postponed until the new block model is implemented and evaluated.
 - Stage 18 includes random placement: equal draw from multiple selected definitions, placement length in seconds (default 15), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+
+### 2026-12-24 Stage 19: Integration acceptance and cleanup
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Removed the temporary semantic `BlockType`/`changeBlockType` placement adapter. Placements now reference stable `definitionId` values only.
+  - Removed obsolete excitement-speed analysis and the old excitement scoring module.
+  - Unified UI labels, block table, waveform, statistics, reference conversion, project parsing, and playback lookup around definition IDs.
+  - Verified the full stage-18 workflow remains buildable with pattern-based motion, seeded jitter, silence behavior, and synchronous CSV export.
+- Files changed:
+  - Removed old semantic block type exports and excitement module; updated block types/editing/project/reference/stats/UI/test surfaces
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - Browser smoke check on a synthetic 47-second WAV
+- Test results:
+  - `npm test`: passed — 12 test files, 91 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - Browser: confirmed initial 20/20/20/20/10/10 layout, definition-name propagation into placements/waveform/table, 200-definition import and selector population, random placement with duplicate option/remainder/redraw/Undo, seed reroll, old-project rejection without placement corruption, reference-CSV conversion, and CSV/project export feedback.
+- Known issues:
+  - Real-device motion feel and Dankelheit attachment/direction behavior remain external.
+  - Rest packing/count reduction needs real-track tuning.
+  - Initial preset feel (tease/normal/climax/finish speeds and rests) needs real-device evaluation.
+  - Random-placement usefulness and placement-length defaults need owner feedback.
+- Decisions needing human confirmation:
+  - None before real-device tuning.
+- Next recommended task:
+  - Real-device tuning and feedback; no design redesign or later implementation stage is specified.
 
 ### 2026-12-24 Stage 18: Block definition editor and settings-file UI
 

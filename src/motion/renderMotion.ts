@@ -56,13 +56,7 @@ function fallbackDefinition(block: Block, definitions: readonly BlockDefinition[
     ? definitions.find((definition) => definition.id === block.definitionId)
     : undefined;
   if (byId) return byId;
-  const fallbackType =
-    block.type === "stop" ? "builtin-stop"
-    : block.type === "tease" ? "builtin-tease"
-    : block.type === "normal" ? "builtin-normal"
-    : block.type === "climax" ? "builtin-climax"
-    : "builtin-finish";
-  return definitions.find((definition) => definition.id === fallbackType)
+  return definitions.find((definition) => definition.id === STOP_DEFINITION_ID)
     ?? cloneBuiltInDefinitions()[0];
 }
 
@@ -185,7 +179,7 @@ export function generateMotion(input: GenerateMotionInput): GenerateMotionResult
       if (!frame) continue;
       const stopsInSilence =
         definition.id === STOP_DEFINITION_ID ||
-        (block.type === "stop" || definition.speed === 0);
+        definition.speed === 0;
 
       if (stopsInSilence) {
         speeds[frameIndex] = 0;

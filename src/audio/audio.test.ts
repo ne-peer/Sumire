@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import { analyzeAudioFrames, selectMainChannel } from "./analyze";
-import { computeExcitementScores } from "./excitement";
 import { detectVoiceActivity } from "./voiceActivity";
 import { parseWavBlobIncrementally } from "./wavParser";
 
@@ -190,11 +189,9 @@ describe("selectMainChannel and analyzeAudioFrames", () => {
     expect(leftWithRightSignal.frames.map((frame) => [
       frame.mainRms,
       frame.voiceActive,
-      frame.excitement,
     ])).toEqual(leftWithMutedRight.frames.map((frame) => [
       frame.mainRms,
       frame.voiceActive,
-      frame.excitement,
     ]));
   });
 
@@ -246,26 +243,3 @@ describe("detectVoiceActivity", () => {
   });
 });
 
-describe("computeExcitementScores", () => {
-  it("smooths excitement over seconds and avoids spiking on a single impulse", () => {
-    const n = 100; // 10 seconds
-    const relativeLoudness = new Array(n).fill(0.2);
-    relativeLoudness[20] = 1.0; // single 100 ms spike
-
-    const scores = computeExcitementScores({
-      relativeLoudness,
-      speechContinuity: new Array(n).fill(0.8),
-      voiceActive: new Array(n).fill(true),
-      leftRms: new Array(n).fill(0.1),
-      rightRms: new Array(n).fill(0.1),
-      channelCount: 2,
-    });
-
-    expect(scores).toHaveLength(n);
-    expect(scores.every((s) => s >= 0 && s <= 1)).toBe(true);
-    // Single 100 ms spike should be heavily smoothed rather than jumping near 1.0
-    expect(scores[20]).toBeLessThan(0.65);
-    // Later track position with steady speech should trend slightly higher than start
-    expect(scores[90]).toBeGreaterThan(scores[5]);
-  });
-});

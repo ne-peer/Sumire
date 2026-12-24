@@ -4,7 +4,6 @@ import type { Block } from "../blocks/types";
 import {
   cloneBuiltInDefinitions,
   FINISH_DEFINITION_ID,
-  STOP_DEFINITION_ID,
   type BlockDefinition,
 } from "../blocks/definitions";
 import { DEFAULT_SETTINGS } from "../project/types";
@@ -24,18 +23,11 @@ function frames(count: number, voiceActive = true): AudioFrame[] {
     voiceActive: typeof voiceActive === "boolean" ? voiceActive : true,
     relativeLoudness: 0.5,
     speechContinuity: 1,
-    excitement: 0.5,
   }));
 }
 
 function block(id: string, definitionId: string, startSec: number, endSec: number): Block {
-  const type =
-    definitionId === STOP_DEFINITION_ID ? "stop"
-    : definitionId === "builtin-tease" ? "tease"
-    : definitionId === "builtin-normal" ? "normal"
-    : definitionId === "builtin-climax" ? "climax"
-    : "finish";
-  return { id, type, definitionId, startSec, endSec, source: "manual", confidence: null, note: "" };
+  return { id, definitionId, startSec, endSec, source: "manual", confidence: null, note: "" };
 }
 
 function definition(

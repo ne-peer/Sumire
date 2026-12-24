@@ -1,20 +1,8 @@
 import { roundSec } from "./defaultBlocks";
-import { Block, BlockType } from "./types";
+import { Block } from "./types";
 import {
-  CLIMAX_DEFINITION_ID,
-  FINISH_DEFINITION_ID,
-  NORMAL_DEFINITION_ID,
   STOP_DEFINITION_ID,
-  TEASE_DEFINITION_ID,
 } from "./definitions";
-
-function builtInDefinitionId(type: BlockType): string {
-  if (type === "stop") return STOP_DEFINITION_ID;
-  if (type === "tease") return TEASE_DEFINITION_ID;
-  if (type === "normal") return NORMAL_DEFINITION_ID;
-  if (type === "climax") return CLIMAX_DEFINITION_ID;
-  return FINISH_DEFINITION_ID;
-}
 
 export const DEFAULT_MIN_BLOCK_DURATION_SEC = 0.1;
 const EPSILON = 1e-6;
@@ -202,32 +190,6 @@ export function resizeBlockBoundary(
 }
 
 /**
- * Changes the type of a block and marks it as manually edited.
- */
-export function changeBlockType(
-  blocks: readonly Block[],
-  blockId: string,
-  newType: BlockType,
-): Block[] {
-  let changed = false;
-  const next = blocks.map((block) => {
-    if (block.id !== blockId || block.type === newType) {
-      return block;
-    }
-    changed = true;
-    return {
-      ...block,
-      type: newType,
-      definitionId: builtInDefinitionId(newType),
-      source: "manual" as const,
-      confidence: null,
-    };
-  });
-
-  return changed ? next : [...blocks];
-}
-
-/**
  * Merges `blocks[firstIndex]` with `blocks[firstIndex + 1]`, keeping the first block's type.
  */
 export function mergeAdjacentBlocks(
@@ -338,7 +300,6 @@ export function convertRangeToStop(
     stopInserted = true;
     result.push({
       id: nextBlockId([...blocks, ...result]),
-      type: "stop",
       definitionId: STOP_DEFINITION_ID,
       startSec: start,
       endSec: end,
@@ -395,7 +356,8 @@ export function convertRangeToStop(
   const merged: Block[] = [];
   for (const block of result) {
     const prev = merged[merged.length - 1];
-    if (prev && prev.type === "stop" && block.type === "stop") {
+    if (prev && prev.definitionId === STOP_DEFINITION_ID &&
+        block.definitionId === STOP_DEFINITION_ID) {
       merged[merged.length - 1] = {
         ...prev,
         endSec: block.endSec,

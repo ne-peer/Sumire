@@ -1,14 +1,15 @@
-import { BLOCK_TYPES } from "../blocks/types";
 import type { MotionStats } from "../csv/stats";
+import type { BlockDefinition } from "../blocks/definitions";
 import type { CsvValidationResult } from "../csv/validateCsv";
-import { BLOCK_LABELS, formatPercent, formatTime } from "./format";
+import { formatPercent, formatTime } from "./format";
 
 interface StatsPanelProps {
   stats: MotionStats;
   validation: CsvValidationResult;
+  definitions: readonly BlockDefinition[];
 }
 
-export function StatsPanel({ stats, validation }: StatsPanelProps) {
+export function StatsPanel({ stats, validation, definitions }: StatsPanelProps) {
   return (
     <section className="panel-card" aria-label="生成モーション統計">
       <div className="stats-header">
@@ -79,12 +80,12 @@ export function StatsPanel({ stats, validation }: StatsPanelProps) {
 
       <h3 className="stats-subheading">ブロック内訳</h3>
       <dl className="summary-grid">
-        {BLOCK_TYPES.map((type) => (
-          <div key={type}>
-            <dt>{BLOCK_LABELS[type]}</dt>
+        {definitions.map((definition) => (
+          <div key={definition.id}>
+            <dt>{definition.name}</dt>
             <dd>
-              {formatTime(stats.blockStats[type].durationSec)} (
-              {formatPercent(stats.blockStats[type].ratio)})
+              {formatTime(stats.blockStats[definition.id]?.durationSec ?? 0)} (
+              {formatPercent(stats.blockStats[definition.id]?.ratio ?? 0)})
             </dd>
           </div>
         ))}

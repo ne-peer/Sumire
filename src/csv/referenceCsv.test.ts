@@ -46,12 +46,12 @@ describe("reference CSV", () => {
     expect(blocks[0].startSec).toBe(0);
     expect(blocks[blocks.length - 1].endSec).toBe(25);
     expect(blocks.reduce((sum, block) => sum + (block.endSec - block.startSec), 0)).toBe(25);
-    expect(blocks.some((block) => block.type === "finish")).toBe(true);
-    expect(blocks.some((block) => block.type === "tease")).toBe(true);
-    expect(blocks.some((block) => block.type === "stop")).toBe(true);
+    expect(blocks.some((block) => block.definitionId === "builtin-finish")).toBe(true);
+    expect(blocks.some((block) => block.definitionId === "builtin-tease")).toBe(true);
+    expect(blocks.some((block) => block.definitionId === "builtin-stop")).toBe(true);
     for (let i = 1; i < blocks.length; i += 1) {
       expect(blocks[i].startSec).toBe(blocks[i - 1].endSec);
-      expect(blocks[i].type).not.toBe(blocks[i - 1].type);
+      expect(blocks[i].definitionId).not.toBe(blocks[i - 1].definitionId);
     }
   });
 
@@ -62,7 +62,7 @@ describe("reference CSV", () => {
       12,
     );
     const blocks = convertReferenceToBlocks(parsed.reference!, 12);
-    expect(blocks.filter((block) => block.type === "stop")).toHaveLength(0);
+    expect(blocks.filter((block) => block.definitionId === "builtin-stop")).toHaveLength(0);
   });
 
   it("fills a realistic 3.2-second rest with the surrounding active type", () => {
@@ -72,7 +72,7 @@ describe("reference CSV", () => {
       15,
     );
     const blocks = convertReferenceToBlocks(parsed.reference!, 15);
-    expect(blocks.filter((block) => block.type === "stop")).toHaveLength(0);
+    expect(blocks.filter((block) => block.definitionId === "builtin-stop")).toHaveLength(0);
   });
 
   it("keeps a 5-second stopped interval as a stop block", () => {
@@ -82,7 +82,7 @@ describe("reference CSV", () => {
       20,
     );
     const blocks = convertReferenceToBlocks(parsed.reference!, 20);
-    const stop = blocks.find((block) => block.type === "stop");
+    const stop = blocks.find((block) => block.definitionId === "builtin-stop");
     expect(stop).toBeDefined();
     expect(stop?.startSec).toBe(10);
     expect(stop?.endSec).toBe(15);
@@ -96,7 +96,7 @@ describe("reference CSV", () => {
     );
     const blocks = convertReferenceToBlocks(parsed.reference!, 12);
     expect(blocks[0]).toMatchObject({
-      type: "stop",
+      definitionId: "builtin-stop",
       startSec: 0,
       endSec: 3,
     });
@@ -110,7 +110,7 @@ describe("reference CSV", () => {
     );
     const blocks = convertReferenceToBlocks(parsed.reference!, 12);
     expect(blocks[blocks.length - 1]).toMatchObject({
-      type: "stop",
+      definitionId: "builtin-stop",
       startSec: 9,
       endSec: 12,
     });

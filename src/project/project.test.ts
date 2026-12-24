@@ -78,7 +78,6 @@ describe("generator settings validation", () => {
         settings: DEFAULT_SETTINGS,
       }));
       expect(parsed.errors).toEqual([]);
-      expect(parsed.project?.blocks[2].type).toBe("stop");
       expect(parsed.project?.blocks[2].definitionId).toBe("builtin-stop");
     });
 

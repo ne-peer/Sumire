@@ -1,16 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import type { Block } from "../blocks/types";
 import type { BlockDefinition } from "../blocks/definitions";
-import {
-  BLOCK_COLORS,
-  BLOCK_LABELS,
-  BLOCK_TEXT_COLORS,
-  formatTime,
-} from "./format";
-import {
-  isBlockTypeActivationKey,
-  moveBlockTypeIndex,
-} from "./blockTypeDropdown";
+import { formatTime } from "./format";
+import { moveDefinitionIndex } from "./definitionDropdown";
 
 interface BlockLaneProps {
   blocks: readonly Block[];
@@ -41,10 +33,10 @@ export function BlockLane({
   onSplitAtPlayhead,
   onStopAtPlayhead,
 }: BlockLaneProps) {
-  const blockTypeControlRef = useRef<HTMLDivElement | null>(null);
+  const definitionControlRef = useRef<HTMLDivElement | null>(null);
   const [splitTimeInput, setSplitTimeInput] = useState("");
-  const [blockTypeMenuOpen, setBlockTypeMenuOpen] = useState(false);
-  const [blockTypeActiveIndex, setBlockTypeActiveIndex] = useState(0);
+  const [definitionMenuOpen, setDefinitionMenuOpen] = useState(false);
+  const [definitionActiveIndex, setDefinitionActiveIndex] = useState(0);
 
   const selectedIndex = blocks.findIndex((b) => b.id === selectedBlockId);
   const selectedBlock = selectedIndex >= 0 ? blocks[selectedIndex] : null;
@@ -54,23 +46,23 @@ export function BlockLane({
       const index = definitions.findIndex((definition) =>
         definition.id === selectedBlock.definitionId
       );
-      setBlockTypeActiveIndex(index >= 0 ? index : 0);
+      setDefinitionActiveIndex(index >= 0 ? index : 0);
     }
   }, [selectedBlock?.definitionId, definitions]);
 
   useEffect(() => {
-    if (!blockTypeMenuOpen) return;
+    if (!definitionMenuOpen) return;
     const handlePointerDown = (event: PointerEvent) => {
       if (
-        blockTypeControlRef.current &&
-        !blockTypeControlRef.current.contains(event.target as Node)
+        definitionControlRef.current &&
+        !definitionControlRef.current.contains(event.target as Node)
       ) {
-        setBlockTypeMenuOpen(false);
+        setDefinitionMenuOpen(false);
       }
     };
     document.addEventListener("pointerdown", handlePointerDown);
     return () => document.removeEventListener("pointerdown", handlePointerDown);
-  }, [blockTypeMenuOpen]);
+  }, [definitionMenuOpen]);
 
   const handleSplitAtMidpoint = () => {
     if (!selectedBlock) return;
@@ -103,36 +95,38 @@ export function BlockLane({
             <span
               className="selected-block-badge"
               style={{
-                backgroundColor: BLOCK_COLORS[selectedBlock.type],
-                color: BLOCK_TEXT_COLORS[selectedBlock.type],
+                backgroundColor:
+                  definitions.find((definition) => definition.id === selectedBlock.definitionId)?.color
+                  ?? "#9A9A94",
+                color: "#FFFFFF",
               }}
             >
               選択中: {formatTime(selectedBlock.startSec)} –{" "}
               {formatTime(selectedBlock.endSec)}
             </span>
 
-            <div className="block-type-control" ref={blockTypeControlRef}>
+            <div className="block-type-control" ref={definitionControlRef}>
               <button
                 type="button"
                 className="block-type-control__button"
                 role="combobox"
-                aria-label="ブロック種別"
+                aria-label="ブロック定義"
                 aria-haspopup="listbox"
-                aria-expanded={blockTypeMenuOpen}
+                aria-expanded={definitionMenuOpen}
                 aria-controls="block-type-listbox"
-                onClick={() => setBlockTypeMenuOpen((open) => !open)}
+                onClick={() => setDefinitionMenuOpen((open) => !open)}
                 onKeyDown={(event) => {
                   if (event.key === "Escape") {
                     event.preventDefault();
-                    setBlockTypeMenuOpen(false);
+                    setDefinitionMenuOpen(false);
                     return;
                   }
                   if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                     event.preventDefault();
                     const arrowKey = event.key;
-                    setBlockTypeMenuOpen(true);
-                    setBlockTypeActiveIndex((current) =>
-                      moveBlockTypeIndex(
+                    setDefinitionMenuOpen(true);
+                    setDefinitionActiveIndex((current) =>
+                      moveDefinitionIndex(
                         current,
                         arrowKey,
                         definitions.length,
@@ -140,17 +134,17 @@ export function BlockLane({
                     );
                     return;
                   }
-                  if (isBlockTypeActivationKey(event.key)) {
+                  if (event.key === "Enter" || event.key === " ") {
                     event.preventDefault();
-                    if (blockTypeMenuOpen) {
-                      const definition = definitions[blockTypeActiveIndex];
+                    if (definitionMenuOpen) {
+                      const definition = definitions[definitionActiveIndex];
                       if (definition) onChangeDefinition(selectedBlock.id, definition.id);
-                      setBlockTypeMenuOpen(false);
+                      setDefinitionMenuOpen(false);
                     } else {
-                      setBlockTypeMenuOpen(true);
+                      setDefinitionMenuOpen(true);
                     }
                   }
-                  if (event.key === "Tab") setBlockTypeMenuOpen(false);
+                  if (event.key === "Tab") setDefinitionMenuOpen(false);
                 }}
               >
                 <span
@@ -158,37 +152,37 @@ export function BlockLane({
                   style={{
                     backgroundColor: definitions.find((definition) =>
                       definition.id === selectedBlock.definitionId
-                    )?.color ?? BLOCK_COLORS[selectedBlock.type],
+                    )?.color ?? "#9A9A94",
                   }}
                   aria-hidden="true"
                 />
                 <span className="block-type-control__label">
                   {definitions.find((definition) =>
                     definition.id === selectedBlock.definitionId
-                  )?.name ?? BLOCK_LABELS[selectedBlock.type]}
+                  )?.name ?? "定義なし"}
                 </span>
                 <span className="block-type-control__chevron" aria-hidden="true">
                   ▾
                 </span>
               </button>
-              {blockTypeMenuOpen && (
+              {definitionMenuOpen && (
                 <div
                   id="block-type-listbox"
                   className="block-type-menu"
                   role="listbox"
-                  aria-label="ブロック種別"
+                  aria-label="ブロック定義"
                 >
                   {definitions.map((definition, index) => (
                     <button
                       type="button"
                       role="option"
                       aria-selected={definition.id === selectedBlock.definitionId}
-                      className={`block-type-option${index === blockTypeActiveIndex ? " block-type-option--active" : ""}`}
+                      className={`block-type-option${index === definitionActiveIndex ? " block-type-option--active" : ""}`}
                       key={definition.id}
-                      onMouseEnter={() => setBlockTypeActiveIndex(index)}
+                      onMouseEnter={() => setDefinitionActiveIndex(index)}
                       onClick={() => {
                         onChangeDefinition(selectedBlock.id, definition.id);
-                        setBlockTypeMenuOpen(false);
+                        setDefinitionMenuOpen(false);
                       }}
                     >
                       <span
@@ -251,7 +245,7 @@ export function BlockLane({
           </div>
         ) : (
           <span className="block-toolbar__hint">
-            ブロックをクリックして種別変更・分割・結合・削除ができます。
+            ブロックをクリックして定義変更・分割・結合・削除ができます。
           </span>
         )}
         <button
@@ -269,7 +263,7 @@ export function BlockLane({
           <thead>
             <tr>
               <th>#</th>
-              <th>種別</th>
+              <th>定義</th>
               <th>開始</th>
               <th>終了</th>
               <th>長さ</th>
@@ -292,12 +286,12 @@ export function BlockLane({
                     style={{
                       backgroundColor: definitions.find((definition) =>
                         definition.id === block.definitionId
-                      )?.color ?? BLOCK_COLORS[block.type],
+                      )?.color ?? "#9A9A94",
                     }}
                   />
                   {definitions.find((definition) =>
                     definition.id === block.definitionId
-                  )?.name ?? BLOCK_LABELS[block.type]}
+                  )?.name ?? "定義なし"}
                 </td>
                 <td>{formatTime(block.startSec)}</td>
                 <td>{formatTime(block.endSec)}</td>

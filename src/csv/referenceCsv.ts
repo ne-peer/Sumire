@@ -1,4 +1,11 @@
-import type { Block, BlockType } from "../blocks/types";
+import type { Block } from "../blocks/types";
+import {
+  STOP_DEFINITION_ID,
+  TEASE_DEFINITION_ID,
+  NORMAL_DEFINITION_ID,
+  CLIMAX_DEFINITION_ID,
+  FINISH_DEFINITION_ID,
+} from "../blocks/definitions";
 import type { Direction, MotionEvent } from "../motion/types";
 
 export interface ReferenceCsvResult {
@@ -199,7 +206,7 @@ export function convertReferenceToBlocks(
 ): Block[] {
   if (!Number.isFinite(durationSec) || durationSec <= 0) return [];
   const duration100ms = Math.round(durationSec * 10);
-  const labels = new Array<BlockType>(duration100ms).fill("stop");
+  const labels = new Array<string>(duration100ms).fill(STOP_DEFINITION_ID);
 
   for (let i = 0; i < reference.events.length; i += 1) {
     const event = reference.events[i];
@@ -219,16 +226,16 @@ export function convertReferenceToBlocks(
       }
       return median(speeds);
     })();
-    const type: BlockType =
+    const definitionId =
       medianSpeed <= 45
-        ? "tease"
+        ? TEASE_DEFINITION_ID
         : medianSpeed <= 60
-          ? "normal"
+          ? NORMAL_DEFINITION_ID
           : medianSpeed <= 75
-            ? "climax"
-            : "finish";
+            ? CLIMAX_DEFINITION_ID
+            : FINISH_DEFINITION_ID;
     for (let frame = start; frame < Math.min(end, duration100ms); frame += 1) {
-      labels[frame] = type;
+      labels[frame] = definitionId;
     }
   }
 
@@ -242,7 +249,7 @@ export function convertReferenceToBlocks(
     if (end <= start) continue;
     if (end - start < 40) continue;
     for (let frame = start; frame < Math.min(end, duration100ms); frame += 1) {
-      labels[frame] = "stop";
+      labels[frame] = STOP_DEFINITION_ID;
     }
   }
 
@@ -251,25 +258,25 @@ export function convertReferenceToBlocks(
   // rests from fragmenting neighboring active blocks while preserving intro
   // and outro stops.
   for (let i = 0; i < duration100ms;) {
-    if (labels[i] !== "stop") {
+    if (labels[i] !== STOP_DEFINITION_ID) {
       i += 1;
       continue;
     }
     let end = i + 1;
-    while (end < duration100ms && labels[end] === "stop") {
+    while (end < duration100ms && labels[end] === STOP_DEFINITION_ID) {
       end += 1;
     }
     if (end - i < 40) {
-      let before: BlockType | null = null;
+      let before: string | null = null;
       for (let frame = i - 1; frame >= 0; frame -= 1) {
-        if (labels[frame] !== "stop") {
+        if (labels[frame] !== STOP_DEFINITION_ID) {
           before = labels[frame];
           break;
         }
       }
-      let after: BlockType | null = null;
+      let after: string | null = null;
       for (let frame = end; frame < duration100ms; frame += 1) {
-        if (labels[frame] !== "stop") {
+        if (labels[frame] !== STOP_DEFINITION_ID) {
           after = labels[frame];
           break;
         }
@@ -286,12 +293,12 @@ export function convertReferenceToBlocks(
 
   const rawBlocks: Block[] = [];
   let start = 0;
-  let type = labels[0] ?? "stop";
+  let definitionId = labels[0] ?? STOP_DEFINITION_ID;
   for (let i = 1; i < duration100ms; i += 1) {
-    if (labels[i] !== type) {
+    if (labels[i] !== definitionId) {
       rawBlocks.push({
         id: `block-${rawBlocks.length + 1}`,
-        type,
+        definitionId,
         startSec: start / 10,
         endSec: i / 10,
         source: "manual",
@@ -299,12 +306,12 @@ export function convertReferenceToBlocks(
         note: "Converted from reference CSV",
       });
       start = i;
-      type = labels[i];
+      definitionId = labels[i];
     }
   }
   rawBlocks.push({
     id: `block-${rawBlocks.length + 1}`,
-    type,
+    definitionId,
     startSec: start / 10,
     endSec: durationSec,
     source: "manual",
@@ -314,7 +321,8 @@ export function convertReferenceToBlocks(
 
   const merged: Block[] = [];
   for (const block of rawBlocks) {
-    if (merged.length > 0 && merged[merged.length - 1].type === block.type) {
+    if (merged.length > 0 &&
+        merged[merged.length - 1].definitionId === block.definitionId) {
       merged[merged.length - 1].endSec = block.endSec;
     } else {
       merged.push({ ...block });
@@ -326,14 +334,14 @@ export function convertReferenceToBlocks(
     if (block.endSec - block.startSec < 2 &&
         i > 0 &&
         i < merged.length - 1) {
-      block.type = merged[i - 1].type;
+      block.definitionId = merged[i - 1].definitionId;
     }
   }
 
   const finalBlocks: Block[] = [];
   for (const block of merged) {
     if (finalBlocks.length > 0 &&
-        finalBlocks[finalBlocks.length - 1].type === block.type) {
+        finalBlocks[finalBlocks.length - 1].definitionId === block.definitionId) {
       finalBlocks[finalBlocks.length - 1].endSec = block.endSec;
     } else {
       finalBlocks.push({ ...block });

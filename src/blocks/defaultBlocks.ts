@@ -29,7 +29,6 @@ export function createDefaultBlocks(durationSec: number): Block[] {
   }
 
   const ratios = [0.2, 0.2, 0.2, 0.2, 0.1, 0.1] as const;
-  const types = ["stop", "tease", "normal", "climax", "finish", "stop"] as const;
   const definitionIds = [
     STOP_DEFINITION_ID,
     TEASE_DEFINITION_ID,
@@ -46,12 +45,11 @@ export function createDefaultBlocks(durationSec: number): Block[] {
   if (boundaries.every((boundary, index) => index === 0 ? boundary > 0 : boundary > boundaries[index - 1])) {
     const result: Block[] = [];
     let start = 0;
-    for (let i = 0; i < types.length; i += 1) {
-      const end = i === types.length - 1 ? duration : boundaries[i];
+    for (let i = 0; i < definitionIds.length; i += 1) {
+      const end = i === definitionIds.length - 1 ? duration : boundaries[i];
       if (end > start) {
         result.push({
           id: `block-${i + 1}`,
-          type: types[i],
           definitionId: definitionIds[i],
           startSec: start,
           endSec: end,
@@ -69,7 +67,6 @@ export function createDefaultBlocks(durationSec: number): Block[] {
   return [
     {
       id: "block-1",
-      type: "stop",
       definitionId: STOP_DEFINITION_ID,
       startSec: 0,
       endSec: duration,

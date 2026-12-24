@@ -128,7 +128,7 @@ function blocksEqual(left: readonly Block[], right: readonly Block[]): boolean {
     const other = right[index];
     return (
       block.id === other.id &&
-      block.type === other.type &&
+      block.definitionId === other.definitionId &&
       block.startSec === other.startSec &&
       block.endSec === other.endSec &&
       block.source === other.source &&
@@ -379,18 +379,10 @@ export function App() {
   };
 
   const handleChangeDefinition = (blockId: string, definitionId: string) => {
-    const definition = blockDefinitions.find((item) => item.id === definitionId);
-    if (!definition) return;
-    const type =
-      definition.id === "builtin-stop" ? "stop"
-      : definition.id === "builtin-tease" ? "tease"
-      : definition.id === "builtin-normal" ? "normal"
-      : definition.id === "builtin-climax" ? "climax"
-      : definition.id === "builtin-finish" ? "finish"
-      : "tease";
+    if (!blockDefinitions.some((item) => item.id === definitionId)) return;
     applyBlockEdit(blocks.map((block) =>
       block.id === blockId
-        ? { ...block, definitionId, type, source: "manual" as const, confidence: null }
+        ? { ...block, definitionId, source: "manual" as const, confidence: null }
         : block,
     ));
   };
@@ -1114,7 +1106,11 @@ export function App() {
                       <div><dt>再生位置</dt><dd>{formatTime(playbackTime)}</dd></div>
                       <div><dt>速度</dt><dd>{currentMotion.signedSpeed > 0 ? "+" : ""}{currentMotion.signedSpeed}</dd></div>
                       <div><dt>方向</dt><dd>{currentMotion.isStopped ? "停止" : currentMotion.direction === 0 ? "時計回り / 右" : "反時計回り / 左"}</dd></div>
-                      <div><dt>ブロック</dt><dd>{currentMotion.block ? currentMotion.block.type : "-"}</dd></div>
+                      <div><dt>ブロック</dt><dd>{currentMotion.block
+                        ? blockDefinitions.find((definition) =>
+                            definition.id === currentMotion.block?.definitionId
+                          )?.name ?? "定義なし"
+                        : "-"}</dd></div>
                       <div><dt>状態</dt><dd>{currentMotion.isStopped ? (currentMotion.restReason === "stop-block" ? "停止ブロック" : "休憩") : "稼働"}</dd></div>
                     </dl>
                   </div>
@@ -1235,7 +1231,11 @@ export function App() {
               />
             )}
 
-            <StatsPanel stats={motion.stats} validation={motion.validation} />
+            <StatsPanel
+              stats={motion.stats}
+              validation={motion.validation}
+              definitions={blockDefinitions}
+            />
 
             <SettingsPanel settings={settings} onChange={setSettings} />
 
@@ -1267,8 +1267,14 @@ export function App() {
               <h3 className="stats-subheading">MVP受け入れチェック</h3>
               <ul className="acceptance-list">
                 <li>ローカル読み込み: <strong>対応</strong></li>
-                <li>初期配置 20/20/20/20/10/10: <strong>{blocks.length === 6 && blocks[0].type === "stop" && blocks[1].type === "tease" && blocks[2].type === "normal" && blocks[3].type === "climax" && blocks[4].type === "finish" && blocks[5].type === "stop" ? "現在は一致" : "編集済み"}</strong></li>
-                <li>ブロック境界・種別・範囲編集: <strong>対応</strong></li>
+                <li>初期配置 20/20/20/20/10/10: <strong>{blocks.length === 6 &&
+                  blocks[0].definitionId === "builtin-stop" &&
+                  blocks[1].definitionId === "builtin-tease" &&
+                  blocks[2].definitionId === "builtin-normal" &&
+                  blocks[3].definitionId === "builtin-climax" &&
+                  blocks[4].definitionId === "builtin-finish" &&
+                  blocks[5].definitionId === "builtin-stop" ? "現在は一致" : "編集済み"}</strong></li>
+                <li>ブロック境界・定義・範囲編集: <strong>対応</strong></li>
                 <li>数値設定入力: <strong>{validateGeneratorSettings(settings).length === 0 ? "有効" : "警告あり"}</strong></li>
                 <li>統計表示: <strong>対応</strong></li>
                 <li>CSV検証: <strong>{motion.validation.valid ? "検証済み" : "検証エラー"}</strong></li>

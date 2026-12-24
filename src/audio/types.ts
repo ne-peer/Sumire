@@ -40,7 +40,6 @@ export interface AudioFrame {
   voiceActive: boolean;
   relativeLoudness: number;
   speechContinuity: number;
-  excitement: number;
 }
 
 export interface ChannelSummary {
@@ -60,7 +59,5 @@ export interface AudioAnalysisResult {
   rightSummary: ChannelSummary;
   noiseFloorDb: number;
   voiceActiveRatio: number;
-  meanExcitement: number;
-  maxExcitement: number;
   frames: AudioFrame[];
 }

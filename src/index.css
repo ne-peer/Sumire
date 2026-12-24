@@ -764,8 +764,8 @@ body {
 }
 
 .definition-row--selected .definition-row__select {
-  border-color: #7257a8;
-  background: #f4f0fb;
+  border-color: #a78bfa;
+  background: #3b2f55;
 }
 
 .definition-row__select {
@@ -773,9 +773,10 @@ body {
   display: flex;
   align-items: center;
   gap: 0.5rem;
-  border: 1px solid #cbd2dc;
+  border: 1px solid #475569;
   border-radius: 7px;
-  background: #fff;
+  background: #252e3c;
+  color: #f8fafc;
   text-align: left;
   padding: 0.35rem 0.5rem;
 }
@@ -783,9 +784,10 @@ body {
 .icon-button {
   width: 34px;
   height: 34px;
-  border: 1px solid #cbd2dc;
+  border: 1px solid #475569;
   border-radius: 6px;
-  background: #fff;
+  background: #252e3c;
+  color: #f8fafc;
 }
 
 .definition-editor {

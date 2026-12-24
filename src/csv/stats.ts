@@ -1,14 +1,14 @@
-import { Block, BLOCK_TYPES, BlockType } from "../blocks/types";
+import type { Block } from "../blocks/types";
 import { Direction, MotionEvent } from "../motion/types";
 
-export interface BlockTypeStats {
+export interface DefinitionStats {
   durationSec: number;
   ratio: number;
 }
 
 export interface MotionStats {
   audioDurationSec: number;
-  blockStats: Record<BlockType, BlockTypeStats>;
+  blockStats: Record<string, DefinitionStats>;
   activeTimeSec: number;
   activeRatio: number;
   restTimeSec: number;
@@ -62,25 +62,18 @@ function weightedMedian(
 function computeBlockStats(
   blocks: readonly Block[],
   durationSec: number,
-): Record<BlockType, BlockTypeStats> {
-  const totals: Record<BlockType, number> = {
-    stop: 0,
-    tease: 0,
-    normal: 0,
-    climax: 0,
-    finish: 0,
-  };
+): Record<string, DefinitionStats> {
+  const totals: Record<string, number> = {};
 
   for (const block of blocks) {
     const dur = Math.max(0, block.endSec - block.startSec);
-    totals[block.type] += dur;
+    totals[block.definitionId] = (totals[block.definitionId] ?? 0) + dur;
   }
-
-  const result = {} as Record<BlockType, BlockTypeStats>;
-  for (const type of BLOCK_TYPES) {
-    result[type] = {
-      durationSec: totals[type],
-      ratio: durationSec > 0 ? totals[type] / durationSec : 0,
+  const result: Record<string, DefinitionStats> = {};
+  for (const [definitionId, duration] of Object.entries(totals)) {
+    result[definitionId] = {
+      durationSec: duration,
+      ratio: durationSec > 0 ? duration / durationSec : 0,
     };
   }
   return result;

@@ -3,7 +3,6 @@ import type {
   GeneratorSettings,
   MainChannelMode,
 } from "../project/types";
-import { computeExcitementScores } from "./excitement";
 import type {
   AudioAnalysisResult,
   AudioFrame,
@@ -132,16 +131,6 @@ export function analyzeAudioFrames(
   );
   const speechContinuity = computeSpeechContinuity(voiceActive);
 
-  const excitement = computeExcitementScores({
-    relativeLoudness,
-    speechContinuity,
-    voiceActive,
-    leftRms: leftRmsValues,
-    rightRms: rightRmsValues,
-    channelCount: raw.channelCount,
-    analysisSource,
-  });
-
   const frames: AudioFrame[] = raw.frames.map((rawFrame, i) => {
     const mainRms = mainRmsValues[i];
     const peak =
@@ -163,22 +152,12 @@ export function analyzeAudioFrames(
       voiceActive: voiceActive[i],
       relativeLoudness: relativeLoudness[i],
       speechContinuity: speechContinuity[i],
-      excitement: excitement[i],
     };
   });
 
   const voiceActiveCount = frames.filter((f) => f.voiceActive).length;
   const voiceActiveRatio =
     frames.length > 0 ? voiceActiveCount / frames.length : 0;
-  const meanExcitement =
-    frames.length > 0
-      ? frames.reduce((sum, f) => sum + f.excitement, 0) / frames.length
-      : 0;
-  const maxExcitement =
-    frames.length > 0
-      ? frames.reduce((max, f) => Math.max(max, f.excitement), 0)
-      : 0;
-
   return {
     fileName: raw.fileName,
     durationSec: raw.durationSec,
@@ -190,8 +169,6 @@ export function analyzeAudioFrames(
     rightSummary,
     noiseFloorDb: vad.noiseFloorDb,
     voiceActiveRatio,
-    meanExcitement,
-    maxExcitement,
     frames,
   };
 }

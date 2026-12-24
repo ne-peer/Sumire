@@ -1,7 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { createDefaultBlocks } from "./defaultBlocks";
 import {
-  changeBlockType,
   convertRangeToStop,
   deleteBlock,
   mergeAdjacentBlocks,
@@ -28,13 +27,13 @@ describe("createDefaultBlocks", () => {
   it("creates the Stage 16 20/20/20/20/10/10 initial layout", () => {
     const blocks = createDefaultBlocks(100);
     expect(blocks).toHaveLength(6);
-    expect(blocks.map((b) => [b.type, b.startSec, b.endSec])).toEqual([
-      ["stop", 0, 20],
-      ["tease", 20, 40],
-      ["normal", 40, 60],
-      ["climax", 60, 80],
-      ["finish", 80, 90],
-      ["stop", 90, 100],
+    expect(blocks.map((b) => [b.definitionId, b.startSec, b.endSec])).toEqual([
+      ["builtin-stop", 0, 20],
+      ["builtin-tease", 20, 40],
+      ["builtin-normal", 40, 60],
+      ["builtin-climax", 60, 80],
+      ["builtin-finish", 80, 90],
+      ["builtin-stop", 90, 100],
     ]);
     expect(blocks.every((b) => b.source === "default")).toBe(true);
     expect(validateBlocks(blocks, 100)).toEqual([]);
@@ -152,7 +151,6 @@ describe("Stage 16 stimulation definitions", () => {
     const result = forceDeleteBlockDefinition(withUser, placements, userId);
     expect(result.replacements).toBe(1);
     expect(result.placements[2]).toMatchObject({
-      type: "stop",
       definitionId: "builtin-stop",
     });
   });
@@ -166,13 +164,11 @@ describe("block editing operations", () => {
     expect(updated).toHaveLength(7);
     expect(updated[1]).toMatchObject({
       id: "block-2",
-      type: "tease",
       startSec: 20,
       endSec: 30,
       source: "manual",
     });
     expect(updated[2]).toMatchObject({
-      type: "tease",
       startSec: 30,
       endSec: 40,
       source: "manual",
@@ -210,22 +206,12 @@ describe("block editing operations", () => {
     expect(validateBlocks(clampedHigh, 100)).toEqual([]);
   });
 
-  it("changes block type and marks source as manual", () => {
-    const initial = createDefaultBlocks(100);
-    const updated = changeBlockType(initial, "block-3", "tease");
-
-    expect(updated[2].type).toBe("tease");
-    expect(updated[2].source).toBe("manual");
-    expect(validateBlocks(updated, 100)).toEqual([]);
-  });
-
   it("merges adjacent blocks and preserves invariants", () => {
     const initial = createDefaultBlocks(100);
     const updated = mergeAdjacentBlocks(initial, 1);
 
     expect(updated).toHaveLength(5);
     expect(updated[1]).toMatchObject({
-      type: "tease",
       startSec: 20,
       endSec: 60,
       source: "manual",
@@ -258,7 +244,7 @@ describe("block editing operations", () => {
     const initial = createDefaultBlocks(100);
     const updated = convertRangeToStop(initial, 40, 50);
 
-    expect(updated.some((b) => b.type === "stop" &&
+    expect(updated.some((b) => b.definitionId === "builtin-stop" &&
       b.startSec === 40 && b.endSec === 50)).toBe(true);
     expect(validateBlocks(updated, 100)).toEqual([]);
   });
@@ -267,7 +253,7 @@ describe("block editing operations", () => {
     const initial = createDefaultBlocks(100);
     const updated = convertRangeToStop(initial, 20, 75);
 
-    expect(updated.some((b) => b.type === "stop" &&
+    expect(updated.some((b) => b.definitionId === "builtin-stop" &&
       b.startSec === 0 && b.endSec === 75)).toBe(true);
     expect(validateBlocks(updated, 100)).toEqual([]);
   });

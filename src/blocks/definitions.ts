@@ -390,7 +390,7 @@ export function forceDeleteBlockDefinition(
   const nextPlacements = placements.map((placement) => {
     if (placement.definitionId !== definitionId) return placement;
     replacements += 1;
-    return { ...placement, type: "stop" as const, definitionId: STOP_DEFINITION_ID };
+    return { ...placement, definitionId: STOP_DEFINITION_ID };
   });
   return {
     definitions: definitions.filter((definition) => definition.id !== definitionId),
@@ -405,7 +405,7 @@ export function replaceMissingPlacementsWithStop(
 ): import("./types").Block[] {
   return placements.map((placement) =>
     placement.definitionId && !validDefinitionIds.has(placement.definitionId)
-      ? { ...placement, type: "stop" as const, definitionId: STOP_DEFINITION_ID }
+      ? { ...placement, definitionId: STOP_DEFINITION_ID }
       : placement,
   );
 }
@@ -431,15 +431,6 @@ export interface RandomPlacementOptions {
   definitions?: readonly BlockDefinition[];
   allowDuplicates?: boolean;
   randomSeed?: number;
-}
-
-function randomPlacementType(definition: BlockDefinition): import("./types").Block["type"] {
-  if (definition.id === STOP_DEFINITION_ID) return "stop";
-  if (definition.id === TEASE_DEFINITION_ID) return "tease";
-  if (definition.id === NORMAL_DEFINITION_ID) return "normal";
-  if (definition.id === CLIMAX_DEFINITION_ID) return "climax";
-  if (definition.id === FINISH_DEFINITION_ID) return "finish";
-  return "tease";
 }
 
 export function canUseRandomPlacement(
@@ -517,7 +508,6 @@ export function createRandomPlacements(
     const chosen = candidates[Math.floor(next() * candidates.length)];
     blocks.push({
       id: `random-block-${index}`,
-      type: randomPlacementType(chosen),
       definitionId: chosen.id,
       startSec: Math.round(start * 1000) / 1000,
       endSec: Math.round(end * 1000) / 1000,

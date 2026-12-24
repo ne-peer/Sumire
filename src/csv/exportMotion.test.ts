@@ -20,7 +20,6 @@ function makeAnalysis(durationSec: number): AudioAnalysisResult {
       voiceActive: false,
       relativeLoudness: 0,
       speechContinuity: 0,
-      excitement: 0,
     });
   }
   return {
@@ -34,8 +33,6 @@ function makeAnalysis(durationSec: number): AudioAnalysisResult {
     rightSummary: { rmsMean: 0, activeRatio: 0, energyScore: 0 },
     noiseFloorDb: -100,
     voiceActiveRatio: 0,
-    meanExcitement: 0,
-    maxExcitement: 0,
     frames,
   };
 }

@@ -1,6 +1,4 @@
-import type { BlockType } from "../blocks/types";
-
-export function moveBlockTypeIndex(
+export function moveDefinitionIndex(
   currentIndex: number,
   key: "ArrowUp" | "ArrowDown",
   optionCount: number,
@@ -12,10 +10,6 @@ export function moveBlockTypeIndex(
   return (currentIndex + 1) % optionCount;
 }
 
-export function isBlockTypeActivationKey(key: string): boolean {
+export function isDefinitionActivationKey(key: string): boolean {
   return key === "Enter" || key === " ";
-}
-
-export function blockTypeIndex(types: readonly BlockType[], type: BlockType): number {
-  return Math.max(0, types.indexOf(type));
 }

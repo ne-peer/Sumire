@@ -5,13 +5,7 @@ import type { MotionFrameTrace } from "../motion/renderMotion";
 import { decideWaveformPointerAction } from "../motion/playback";
 import type { MotionEvent } from "../motion/types";
 import type { BlockDefinition } from "../blocks/definitions";
-import {
-  BLOCK_COLORS,
-  BLOCK_LABELS,
-  BLOCK_SHORT_LABELS,
-  BLOCK_TEXT_COLORS,
-  formatTime,
-} from "./format";
+import { formatTime } from "./format";
 import {
   centerViewportOnTime,
   followViewport,
@@ -299,7 +293,7 @@ function OverviewMap({
                 width: `${((block.endSec - block.startSec) / durationSec) * 100}%`,
                 backgroundColor: rgbaFromHex(
                   definitions.find((definition) => definition.id === block.definitionId)?.color
-                    ?? BLOCK_COLORS[block.type],
+                    ?? "#9A9A94",
                   0.3,
                 ),
               }}
@@ -483,7 +477,7 @@ export function Waveform({
       const right = xForTime(end);
       ctx.fillStyle = rgbaFromHex(
         definitions.find((definition) => definition.id === block.definitionId)?.color
-          ?? BLOCK_COLORS[block.type],
+          ?? "#9A9A94",
         0.2,
       );
       roundedRect(ctx, left + 2, bandTop, Math.max(1, right - left - 4), bandHeight, 8);
@@ -911,15 +905,15 @@ export function Waveform({
                   width: `${blockWidth}%`,
                   backgroundColor: definitions.find((definition) =>
                     definition.id === block.definitionId
-                  )?.color ?? BLOCK_COLORS[block.type],
-                  color: BLOCK_TEXT_COLORS[block.type],
+                  )?.color ?? "#9A9A94",
+                  color: "#FFFFFF",
                 }}
-                title={`#${index + 1} ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? BLOCK_LABELS[block.type]}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
-                aria-label={`ブロック ${index + 1}: ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? BLOCK_LABELS[block.type]}、${formatTime(block.startSec)}から${formatTime(block.endSec)}`}
+                title={`#${index + 1} ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? "定義なし"}: ${formatTime(block.startSec)} – ${formatTime(block.endSec)}`}
+                aria-label={`ブロック ${index + 1}: ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? "定義なし"}、${formatTime(block.startSec)}から${formatTime(block.endSec)}`}
                 onClick={() => onSelectBlock(block.id)}
               >
                 {blockWidth * width >= 24
-                  ? `#${index + 1}${showType ? ` ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? BLOCK_SHORT_LABELS[block.type]}` : ""}`
+                  ? `#${index + 1}${showType ? ` ${definitions.find((definition) => definition.id === block.definitionId)?.name ?? "定義なし"}` : ""}`
                   : null}
               </button>
             );
