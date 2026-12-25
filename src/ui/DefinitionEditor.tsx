@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   MAX_BLOCK_DEFINITIONS,
   STOP_DEFINITION_ID,
@@ -49,7 +49,30 @@ export function DefinitionEditor({
   const [selectedId, setSelectedId] = useState(
     definitions.find((definition) => definition.id === STOP_DEFINITION_ID)?.id ?? definitions[0]?.id ?? "",
   );
-  const [poolIds, setPoolIds] = useState<string[]>([]);
+  const [poolIds, setPoolIds] = useState<string[]>(() =>
+    definitions
+      .filter((definition) => definition.id !== STOP_DEFINITION_ID)
+      .map((definition) => definition.id),
+  );
+  const knownDefinitionIdsRef = useRef(
+    new Set(definitions.map((definition) => definition.id)),
+  );
+
+  useEffect(() => {
+    const currentIds = new Set(definitions.map((definition) => definition.id));
+    const newlyAddedIds = definitions
+      .filter(
+        (definition) =>
+          definition.id !== STOP_DEFINITION_ID &&
+          !knownDefinitionIdsRef.current.has(definition.id),
+      )
+      .map((definition) => definition.id);
+    knownDefinitionIdsRef.current = currentIds;
+    setPoolIds((current) => [
+      ...current.filter((id) => currentIds.has(id)),
+      ...newlyAddedIds.filter((id) => !current.includes(id)),
+    ]);
+  }, [definitions]);
   const [minPlacementLength, setMinPlacementLength] = useState("5");
   const [maxPlacementLength, setMaxPlacementLength] = useState("20");
   const [allowDuplicates, setAllowDuplicates] = useState(false);
