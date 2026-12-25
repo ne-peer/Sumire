@@ -129,6 +129,30 @@ describe("generator settings validation", () => {
       expect(parsed.project?.settings.motionSeed).toBe(1);
     });
 
+    it("defaults a missing export timestamp setting and rejects non-boolean values", () => {
+      const legacySettings = { ...DEFAULT_SETTINGS } as Partial<typeof DEFAULT_SETTINGS>;
+      delete legacySettings.appendExportTimestamp;
+      const legacyProject = parseProjectJson(JSON.stringify({
+        version: 2,
+        audio: { fileName: "legacy.wav", durationSec: 100 },
+        blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
+        settings: legacySettings,
+      }));
+      expect(legacyProject.errors).toEqual([]);
+      expect(legacyProject.project?.settings.appendExportTimestamp).toBe(true);
+
+      const invalidProject = parseProjectJson(JSON.stringify({
+        version: 2,
+        audio: { fileName: "legacy.wav", durationSec: 100 },
+        blocks: createDefaultBlocks(100),
+        definitions: cloneBuiltInDefinitions(),
+        settings: { ...DEFAULT_SETTINGS, appendExportTimestamp: "yes" },
+      }));
+      expect(invalidProject.project).toBeNull();
+      expect(invalidProject.errors.join("\n")).toContain("日時");
+    });
+
     it.each([
       ["auto", "combined"],
       ["left", "left"],
@@ -342,6 +366,25 @@ describe("persisted settings validation", () => {
     const parsed = parsePersistedGeneratorSettings(JSON.stringify(legacy));
     expect(parsed).not.toBeNull();
     expect(parsed?.motionSeed).toBe(1);
+  });
+
+  it("defaults a missing persisted export timestamp setting and rejects non-boolean values", () => {
+    const legacy = { ...DEFAULT_SETTINGS } as Partial<typeof DEFAULT_SETTINGS>;
+    delete legacy.appendExportTimestamp;
+    expect(parsePersistedGeneratorSettings(JSON.stringify(legacy))?.appendExportTimestamp)
+      .toBe(true);
+    expect(parsePersistedGeneratorSettings(JSON.stringify({
+      ...DEFAULT_SETTINGS,
+      appendExportTimestamp: 1,
+    }))).toBeNull();
+    expect(validateGeneratorSettings({
+      ...DEFAULT_SETTINGS,
+      appendExportTimestamp: "true",
+    })).toContain("ファイル名に日時を付ける設定は true / false で指定してください。");
+    expect(validateGeneratorSettings({
+      ...DEFAULT_SETTINGS,
+      appendExportTimestamp: undefined,
+    })).toContain("ファイル名に日時を付ける設定は true / false で指定してください。");
   });
 
   it.each([

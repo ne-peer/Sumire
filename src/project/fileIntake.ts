@@ -14,6 +14,11 @@ export type FileIntakeDecision =
   | { kind: "unsupported"; files: IntakeFileLike[]; message: string }
   | { kind: "ambiguous"; message: string };
 
+export interface FileHandleAssociation<TFile extends IntakeFileLike, THandle> {
+  file: TFile;
+  handle: THandle | null;
+}
+
 const AUDIO_EXTENSIONS = [
   ".wav",
   ".mp3",
@@ -124,4 +129,18 @@ export function decideFileIntake(files: readonly IntakeFileLike[]): FileIntakeDe
     files: [...files],
     message: `対応していないファイルです。${supportedIntakeDescription()}を選択してください。`,
   };
+}
+
+export function getAudioFileHandle<TFile extends IntakeFileLike, THandle>(
+  decision: FileIntakeDecision,
+  associations: readonly FileHandleAssociation<TFile, THandle>[],
+): THandle | null {
+  const audioFile =
+    decision.kind === "audio"
+      ? decision.file
+      : decision.kind === "mixed"
+        ? decision.audio
+        : null;
+  if (!audioFile) return null;
+  return associations.find((association) => association.file === audioFile)?.handle ?? null;
 }

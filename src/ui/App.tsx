@@ -39,7 +39,17 @@ import {
   type ProjectData,
 } from "../project/types";
 import { parseProjectJson, serializeProject } from "../project/serializeProject";
-import { decideFileIntake } from "../project/fileIntake";
+import {
+  decideFileIntake,
+  getAudioFileHandle,
+  type FileHandleAssociation,
+  classifyIntakeFile,
+} from "../project/fileIntake";
+import {
+  createExportFileNames,
+  isPickerCancellation,
+  saveExportFile,
+} from "../project/exportFile";
 import { lookupMotionState } from "../motion/playback";
 import {
   convertReferenceToBlocks,
@@ -80,19 +90,6 @@ function loadPersistedSettings(): GeneratorSettings {
   }
 }
 
-function stripExtension(fileName: string): string {
-  const lastDot = fileName.lastIndexOf(".");
-  return lastDot > 0 ? fileName.slice(0, lastDot) : fileName;
-}
-
-function safeOutputSuffix(suffix: string): string {
-  const trimmed = suffix.trim();
-  if (!trimmed || /[<>:"/\\|?*\u0000-\u001F]/.test(trimmed)) {
-    return "_UFO";
-  }
-  return trimmed;
-}
-
 function analysisSourceLabel(source: AnalysisSource): string {
   if (source === "combined") return "合成値（左右両方）";
   return source === "left" ? "左のみ" : "右のみ";
@@ -108,6 +105,17 @@ function downloadText(fileName: string, text: string, type: string) {
   anchor.click();
   anchor.remove();
   URL.revokeObjectURL(url);
+}
+
+function isFileSystemFileHandle(
+  handle: FileSystemHandle | null,
+): handle is FileSystemFileHandle {
+  return handle !== null &&
+    handle.kind === "file" &&
+    "getFile" in handle &&
+    typeof handle.getFile === "function" &&
+    "createWritable" in handle &&
+    typeof handle.createWritable === "function";
 }
 
 function isSupportedAudioFile(file: File): boolean {
@@ -141,6 +149,7 @@ function blocksEqual(left: readonly Block[], right: readonly Block[]): boolean {
 
 export function App() {
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const audioFileHandleRef = useRef<FileSystemFileHandle | null>(null);
   const projectInputRef = useRef<HTMLInputElement | null>(null);
   const referenceInputRef = useRef<HTMLInputElement | null>(null);
   const mediaRef = useRef<HTMLAudioElement | null>(null);
@@ -438,6 +447,7 @@ export function App() {
     file: File | undefined,
     projectOverride: ProjectData | null = null,
     referenceOverride: ReferenceCsvResult | null = null,
+    audioFileHandle: FileSystemFileHandle | null = null,
   ) {
     if (!file) {
       return;
@@ -493,6 +503,7 @@ export function App() {
       setPlaybackUnavailable(false);
       setAudioLoadRevision((revision) => revision + 1);
       setRawAudio(decoded);
+      audioFileHandleRef.current = audioFileHandle;
       setBlocks(defaultBlocks);
       setSettings(nextSettings);
       setMotionInputs({ blocks: defaultBlocks, settings: nextSettings });
@@ -637,6 +648,80 @@ export function App() {
   const hasValidSelection =
     selection !== null && selection.endSec - selection.startSec >= 0.1;
 
+  const handleSelectAudio = async () => {
+    const picker = window.showOpenFilePicker?.bind(window);
+    if (!picker) {
+      fileInputRef.current?.click();
+      return;
+    }
+
+    let handle: FileSystemFileHandle;
+    try {
+      [handle] = await picker({
+        multiple: false,
+        types: [{
+          description: "Audio files",
+          accept: {
+            "audio/wav": [".wav"],
+            "audio/mpeg": [".mp3"],
+            "audio/flac": [".flac"],
+            "audio/mp4": [".m4a"],
+            "audio/ogg": [".ogg"],
+            "audio/aac": [".aac"],
+            "audio/opus": [".opus"],
+          },
+        }],
+      });
+    } catch (error) {
+      if (!isPickerCancellation(error)) fileInputRef.current?.click();
+      return;
+    }
+    if (!handle) return;
+
+    let file: File;
+    try {
+      file = await handle.getFile();
+    } catch {
+      fileInputRef.current?.click();
+      return;
+    }
+    await handleFile(file, null, null, handle);
+  };
+
+  const beginExportSave = (
+    kind: "csv" | "project",
+    suggestedName: string,
+    content: string,
+    mimeType: string,
+    extensions: string[],
+  ) => {
+    void saveExportFile({
+      audioHandle: audioFileHandleRef.current,
+      picker: window.showSaveFilePicker?.bind(window),
+      suggestedName,
+      content,
+      fileType: {
+        description: kind === "csv" ? "CSV file" : "Sumire project",
+        accept: { [mimeType]: extensions },
+      },
+      downloadFallback: () => downloadText(
+        suggestedName,
+        content,
+        `${mimeType};charset=utf-8`,
+      ),
+    }).then((result) => {
+      if (result.kind === "cancelled") return;
+      setExportMessage(
+        `${kind === "csv" ? "CSV" : "プロジェクト"}を出力しました: ${result.fileName}`,
+      );
+    }).catch((error: unknown) => {
+      if (isPickerCancellation(error)) return;
+      setExportMessage(
+        `${kind === "csv" ? "CSV" : "プロジェクト"}の保存に失敗しました。アクセス権限と保存先を確認してください。`,
+      );
+    });
+  };
+
   const handleExportCsv = () => {
     setExportMessage(null);
     if (!analysis) {
@@ -654,14 +739,18 @@ export function App() {
       return;
     }
 
-    const baseName = safeOutputSuffix(stripExtension(analysis.fileName));
-    const suffix = safeOutputSuffix(settings.outputSuffix);
-    downloadText(
-      `${baseName}${suffix}.csv`,
-      prepared.csvText,
-      "text/csv;charset=utf-8",
+    const names = createExportFileNames(
+      analysis.fileName,
+      settings.outputSuffix,
+      settings.appendExportTimestamp,
     );
-    setExportMessage(`CSVを出力しました: ${baseName}${suffix}.csv`);
+    beginExportSave(
+      "csv",
+      names.csv,
+      prepared.csvText,
+      "text/csv",
+      [".csv"],
+    );
   };
 
   const handleExportProject = () => {
@@ -689,9 +778,18 @@ export function App() {
       settings,
     };
     const text = serializeProject(project);
-    const fileName = `${stripExtension(analysis.fileName)}.ufocsv.json`;
-    downloadText(fileName, text, "application/json;charset=utf-8");
-    setExportMessage(`プロジェクトを出力しました: ${fileName}`);
+    const names = createExportFileNames(
+      analysis.fileName,
+      settings.outputSuffix,
+      settings.appendExportTimestamp,
+    );
+    beginExportSave(
+      "project",
+      names.project,
+      text,
+      "application/json",
+      [".json", ".ufocsv.json"],
+    );
   };
 
   const handleImportProject = async (file: File | undefined) => {
@@ -778,7 +876,10 @@ export function App() {
     }
   };
 
-  const handleUnifiedFileIntake = async (files: readonly File[]) => {
+  const handleUnifiedFileIntake = async (
+    files: readonly File[],
+    associations: readonly FileHandleAssociation<File, FileSystemFileHandle>[] = [],
+  ) => {
     setErrorMessage(null);
     setExportMessage(null);
 
@@ -791,6 +892,7 @@ export function App() {
       setErrorMessage(decision.message);
       return;
     }
+    const audioFileHandle = getAudioFileHandle(decision, associations);
     if (decision.kind === "project") {
       await handleImportProject(decision.file as File);
       return;
@@ -805,7 +907,7 @@ export function App() {
       return;
     }
     if (decision.kind === "audio") {
-      await handleFile(decision.file as File);
+      await handleFile(decision.file as File, null, null, audioFileHandle);
       return;
     }
 
@@ -844,7 +946,12 @@ export function App() {
         setPendingProject(projectOverride);
       }
       if (decision.audio) {
-        await handleFile(decision.audio as File, projectOverride, referenceOverride);
+        await handleFile(
+          decision.audio as File,
+          projectOverride,
+          referenceOverride,
+          audioFileHandle,
+        );
       } else if (referenceOverride) {
         setExportMessage(
           analysis
@@ -892,11 +999,44 @@ export function App() {
             setIsDraggingFile(true);
           }}
           onDragLeave={() => setIsDraggingFile(false)}
-          onDrop={(e) => {
+          onDrop={async (e) => {
             e.preventDefault();
             setIsDraggingFile(false);
-            const files = Array.from(e.dataTransfer.files);
-            void handleUnifiedFileIntake(files);
+            const entries = Array.from(e.dataTransfer.items).flatMap((item) => {
+              const file = item.kind === "file" ? item.getAsFile() : null;
+              if (!file) return [];
+
+              let handlePromise: Promise<FileSystemHandle | null> | null = null;
+              if (classifyIntakeFile(file) === "audio") {
+                const itemWithHandle = item as DataTransferItem & {
+                  getAsFileSystemHandle?: () => Promise<FileSystemHandle | null>;
+                };
+                try {
+                  handlePromise = itemWithHandle.getAsFileSystemHandle?.() ?? null;
+                } catch {
+                  handlePromise = null;
+                }
+              }
+              return [{ file, handlePromise }];
+            });
+            if (entries.length === 0) {
+              void handleUnifiedFileIntake(Array.from(e.dataTransfer.files));
+              return;
+            }
+            const associations = await Promise.all(entries.map(async (entry) => {
+              let handle: FileSystemFileHandle | null = null;
+              try {
+                const candidate = await entry.handlePromise;
+                if (isFileSystemFileHandle(candidate)) handle = candidate;
+              } catch {
+                handle = null;
+              }
+              return { file: entry.file, handle };
+            }));
+            void handleUnifiedFileIntake(
+              entries.map((entry) => entry.file),
+              associations,
+            );
           }}
         >
           <p className="drop-zone__title">
@@ -910,7 +1050,7 @@ export function App() {
             <button
               type="button"
               className="primary-button"
-              onClick={() => fileInputRef.current?.click()}
+              onClick={() => void handleSelectAudio()}
               disabled={isLoading}
             >
               {isLoading ? "解析中..." : "ファイルを選択"}
@@ -1252,6 +1392,17 @@ export function App() {
             <section className="panel-card" aria-label="出力・MVP受け入れ">
               <div className="export-header">
                 <h2>出力</h2>
+                <label className="export-timestamp-setting">
+                  <input
+                    type="checkbox"
+                    checked={settings.appendExportTimestamp}
+                    onChange={(event) => setSettings({
+                      ...settings,
+                      appendExportTimestamp: event.target.checked,
+                    })}
+                  />
+                  ファイル名に日時を付ける
+                </label>
                 <button
                   type="button"
                   className="primary-button"

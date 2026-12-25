@@ -14,6 +14,7 @@ export interface GeneratorSettings {
   /** Silence threshold in dB, or null for automatic track-relative estimation. */
   silenceThresholdDb: number | null;
   outputSuffix: string;
+  appendExportTimestamp: boolean;
   motionSeed: number;
 }
 
@@ -21,6 +22,7 @@ export const DEFAULT_SETTINGS: GeneratorSettings = {
   analysisSource: "combined",
   silenceThresholdDb: null,
   outputSuffix: "_UFO",
+  appendExportTimestamp: true,
   motionSeed: 1,
 };
 
@@ -39,6 +41,10 @@ export function validateGeneratorSettings(settings: unknown): string[] {
   }
   if (typeof value.outputSuffix !== "string") {
     warnings.push("出力サフィックスは文字列で指定してください。");
+  }
+  if (Object.prototype.hasOwnProperty.call(value, "appendExportTimestamp") &&
+      typeof value.appendExportTimestamp !== "boolean") {
+    warnings.push("ファイル名に日時を付ける設定は true / false で指定してください。");
   }
   if (value.silenceThresholdDb !== null &&
       typeof value.silenceThresholdDb !== "number") {
@@ -95,6 +101,10 @@ export function normalizeGeneratorSettings(
   ) {
     return null;
   }
+  if (Object.prototype.hasOwnProperty.call(value, "appendExportTimestamp") &&
+      typeof value.appendExportTimestamp !== "boolean") {
+    return null;
+  }
   if (legacyMainChannel !== undefined &&
       (typeof value.outputSuffix !== "string" ||
        value.silenceThresholdDb === undefined)) {
@@ -120,6 +130,10 @@ export function normalizeGeneratorSettings(
       typeof value.outputSuffix === "string"
         ? value.outputSuffix
         : DEFAULT_SETTINGS.outputSuffix,
+    appendExportTimestamp:
+      typeof value.appendExportTimestamp === "boolean"
+        ? value.appendExportTimestamp
+        : DEFAULT_SETTINGS.appendExportTimestamp,
     motionSeed:
       typeof value.motionSeed === "number"
         ? value.motionSeed

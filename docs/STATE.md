@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-26
-- Phase: Stage 23 complete; Stage 24 specified, not implemented
+- Phase: Stage 24 implementation complete; native browser acceptance pending
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 24 — save CSV/project beside the audio file (SPEC section 28)
+- Next task: Owner verification of Stage 24 native file-picker/save-dialog flows in Chrome or Edge
 
 ## Current decisions
 
@@ -32,6 +32,44 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Stage 24 approved: CSV/project export uses a save dialog starting in the loaded audio directory when File System Access API and an audio handle are available. Timestamp filename setting defaults on and can be turned off for legacy names/overwrite confirmation. Ordinary download remains the unsupported/no-handle fallback; definition export is unchanged.
 - Random-placement pool defaults to every non-stop definition checked. Newly added/imported non-stop definitions join the pool; user-unchecked existing definitions stay unchecked.
 - Windows one-click launcher `Start-Sumire.cmd` was prepared for the repository root: first launch installs dependencies, then starts Vite on `127.0.0.1:5173` and opens the browser; if already running it only opens the browser. README documents it.
+
+### 2026-12-26 Stage 24: Save CSV and project beside the audio file
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Retained a session-only audio file handle after successful picker or drag-and-drop audio loads; project/reference handles are not associated with the loaded audio.
+  - Added Chromium open/save picker support with the existing input/download fallbacks, actual saved-name success messages, and cancellation/write-error handling.
+  - Added the default-on timestamp setting to persisted and project settings, with legacy defaulting and strict boolean validation.
+  - Added local-time CSV/project filenames and documented the save behavior in the Japanese README.
+- Files changed:
+  - `README.md`
+  - `docs/STATE.md`
+  - `src/index.css`
+  - `src/project/exportFile.test.ts`
+  - `src/project/exportFile.ts`
+  - `src/project/fileIntake.test.ts`
+  - `src/project/fileIntake.ts`
+  - `src/project/project.test.ts`
+  - `src/project/types.ts`
+  - `src/ui/App.tsx`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - `git diff --check`
+- Test results:
+  - `npm test`: passed — 14 test files, 118 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - `git diff --check`: passed
+- Browser verification:
+  - The local app loaded in Chromium and both File System Access picker APIs were present.
+  - The integrated browser could not control the native file picker; no native picker/save workflow is claimed as verified.
+- Known issues / owner verification:
+  - In Chrome or Edge, verify audio picker and drag-and-drop handle retention, including mixed audio/project/reference drops and failed/project-only/reference-only intake.
+  - Verify CSV/project dialogs start beside the audio and show the timestamp-on/off suggested names; test cancel, actual saved-name reporting, write/permission errors, timestamp-off overwrite confirmation, and ordinary-download fallback without an audio handle or API.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Complete the listed native browser acceptance checks, then select the next task; Stage 24 is the last stage currently defined in `docs/IMPLEMENTATION_PLAN.md`.
 
 ### 2026-12-24 Stage 23: Definition editor usability and frequency controls
 
@@ -932,7 +970,7 @@ Known issues:
 
 ## Next recommended task
 
-Stage 16 — stimulation block definition model and persistence. Follow SPEC section 24 and IMPLEMENTATION_PLAN Stages 16–19. Do not resume design redesign before the new block model is evaluated.
+Complete Stage 24 native browser acceptance in Chrome or Edge; then select a follow-up task because no Stage 25 is currently defined.
 
 ## Handoff template
 

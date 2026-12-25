@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { classifyIntakeFile, decideFileIntake } from "./fileIntake";
+import {
+  classifyIntakeFile,
+  decideFileIntake,
+  getAudioFileHandle,
+} from "./fileIntake";
 
 describe("unified file intake", () => {
   it("classifies audio, project JSON, and unsupported files", () => {
@@ -39,6 +43,27 @@ describe("unified file intake", () => {
       reference,
       project,
     });
+  });
+
+  it("associates a mixed drop's audio handle only with the audio file", () => {
+    const audio = { name: "voice.wav", type: "audio/wav" };
+    const project = { name: "project.json", type: "application/json" };
+    const reference = { name: "reference.csv", type: "text/csv" };
+    const decision = decideFileIntake([project, reference, audio]);
+    const handles = {
+      audio: { name: "voice.wav" },
+      project: { name: "project.json" },
+      reference: { name: "reference.csv" },
+    };
+
+    expect(getAudioFileHandle(decision, [
+      { file: project, handle: handles.project },
+      { file: reference, handle: handles.reference },
+      { file: audio, handle: handles.audio },
+    ])).toBe(handles.audio);
+    expect(getAudioFileHandle(decideFileIntake([project]), [
+      { file: project, handle: handles.project },
+    ])).toBeNull();
   });
 
   it("rejects unsupported and duplicate files with clear decisions", () => {
