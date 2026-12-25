@@ -610,6 +610,25 @@ Checkpoint: existing definitions survive migration, frequency controls behave sa
 
 Suggested commit: `feat: add frequency controls to block definitions`
 
+## Stage 24: Save CSV and project beside the audio file
+
+Goal: open the CSV/project save dialog in the loaded audio file's directory and avoid accidental overwrite with an optional timestamp filename.
+
+- Follow SPEC section 28.
+- Retain a session-only audio `FileSystemFileHandle` from drag-and-drop and from `showOpenFilePicker()` file selection; preserve ordinary file-input/download fallbacks.
+- Associate handles correctly in mixed audio/project/reference intake and replace the audio handle only after successful audio load.
+- Export CSV/project through `showSaveFilePicker({ startIn: audioHandle, suggestedName })` when available; prepare/validate synchronously first to preserve user activation.
+- Handle cancellation without error or fallback download; report actual saved filename only after writable stream closes.
+- Add `appendExportTimestamp` generator setting, default on, output-area checkbox, persistence/project inclusion, and legacy missing-field default.
+- Generate `<audio-base><outputSuffix>_<yyyymmdd-hhmmss>.csv` and `<audio-base>_<yyyymmdd-hhmmss>.ufocsv.json`; timestamp off preserves legacy names and browser/OS overwrite confirmation.
+- Keep definition-file export unchanged.
+- Add naming/settings/intake/export-helper tests; update README and docs/STATE.md.
+- Browser-check Chrome/Edge drag-and-drop and picker intake, initial save directory, suggested names, cancel, timestamp on/off, overwrite, and fallback.
+
+Checkpoint: CSV and project save dialogs start beside the loaded audio in supported Chromium browsers, timestamp naming is default-on and configurable, and unsupported/no-handle cases still export by ordinary download.
+
+Suggested commit: `feat: save exports beside audio file`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -651,5 +670,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 21 light theme: stronger GUI model; escalate for canvas/theme-token or interaction regressions.
 - Stage 22 direction-colored curve: routine GUI/logic model; escalate for canvas performance issues.
 - Stage 23 frequency controls: stronger logic/GUI model; escalate for migration or motion-timer regressions.
+- Stage 24 save beside audio: stronger GUI/logic model; escalate for File System Access API typing, user-activation, or intake-handle association issues.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

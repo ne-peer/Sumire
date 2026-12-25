@@ -219,3 +219,6 @@ Do not share real audio-work names or private content externally unless necessar
 
 Owner missed the existing definition export/import buttons, requested right alignment and primary export styling, drag-and-drop ordering without up/down buttons, and a small built-in reset button. Rest count felt too literal, so rest frequency 0–100 was adopted with short-placement safety caps. Fixed reversal interval was replaced by reversal frequency 0–10 across all non-stop patterns, including acceleration and constant speed. Jitter toggles are per definition. Validate frequency feel and preset defaults on real device after Stage 23.
 
+## 2026-12-26: Export location feedback
+
+Owner requested CSV/project output beside the loaded audio file, with `_yyyymmdd-hhmmss` appended after the suffix by default and an option to disable it for overwrite behavior. Ordinary browser downloads cannot know the audio path, and a file handle does not expose its parent directory for silent writing. The selected compromise is the Chromium save-dialog flow: retain the audio handle at intake and use it as `startIn`, accepting one save confirmation per export. Validate initial directory, cancellation, overwrite, timestamp on/off, and fallback in Stage 24.

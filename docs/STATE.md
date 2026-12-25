@@ -4,11 +4,11 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 
 ## Current status
 
-- Date: 2026-12-24
-- Phase: Stage 23 complete; no further implementation stage specified
+- Date: 2026-12-26
+- Phase: Stage 23 complete; Stage 24 specified, not implemented
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Real-device tuning and owner feedback
+- Next task: Stage 24 — save CSV/project beside the audio file (SPEC section 28)
 
 ## Current decisions
 
@@ -29,6 +29,9 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Generated speed curve direction colors approved: left green, right red, mixed pixel columns dark yellow, stopped gray/pale orange, reference pink unchanged; aggregate per pixel column for performance.
 - Design direction approved: pale-violet light theme only regardless of OS preference; no dark theme or switch. Preserve vertical workflow order and regroup only where spacious; keep block table/settings/output/statistics. Serif Sumire wordmark, pill primary actions, near-square editing controls, no dark blue or novelty clipped buttons. Optimize block colors and contrast for light surfaces without rewriting user-defined colors.
 - Stage 18 includes random placement: equal draw from multiple selected definitions, placement length range in whole seconds (default minimum 5, maximum 20; equal bounds are fixed length; editing one bound past the other automatically moves the other bound to match), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+- Stage 24 approved: CSV/project export uses a save dialog starting in the loaded audio directory when File System Access API and an audio handle are available. Timestamp filename setting defaults on and can be turned off for legacy names/overwrite confirmation. Ordinary download remains the unsupported/no-handle fallback; definition export is unchanged.
+- Random-placement pool defaults to every non-stop definition checked. Newly added/imported non-stop definitions join the pool; user-unchecked existing definitions stay unchecked.
+- Windows one-click launcher `Start-Sumire.cmd` was prepared for the repository root: first launch installs dependencies, then starts Vite on `127.0.0.1:5173` and opens the browser; if already running it only opens the browser. README documents it.
 
 ### 2026-12-24 Stage 23: Definition editor usability and frequency controls
 

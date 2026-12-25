@@ -939,3 +939,42 @@ This section supersedes conflicting pattern, rest-count, fixed-reversal-interval
 - Tests cover frequency mappings, short-placement rest caps, jitter on/off determinism, all four patterns, stop-plus-rotation frequency 0, acceleration phase continuity across reversal, constant-speed reversal, built-in reset, drag reorder logic where practical, and legacy migration from browser/settings/project shapes.
 - Browser-check right-aligned file actions, primary export button, drag reorder/drop indicator, reset confirmation, frequency hints, and editor layout at desktop/narrow widths.
 
+## 28. Save CSV and project beside the audio file
+
+This section supersedes earlier ordinary-download behavior for CSV and project export only. Definition-file export remains an ordinary download.
+
+### 28.1 Audio file handle
+
+- When the browser supports the File System Access API, retain a session-only `FileSystemFileHandle` for the currently loaded audio file.
+- Drag-and-drop intake obtains the handle from the audio item with `DataTransferItem.getAsFileSystemHandle()`. In mixed audio/project/reference drops, associate only the handle that corresponds to the audio file; never associate a project or reference-CSV handle as the audio location.
+- The audio file-select action uses `showOpenFilePicker()` when available so it can retain the handle. Fall back to the existing file input when the API is unavailable or cannot be used for a reason other than user cancellation. User cancellation must not reopen a second picker or show an error.
+- Replace the retained handle only after the new audio loads successfully. A failed load, project-only intake, or reference-only intake must not replace the handle belonging to the audio currently shown.
+- Keep the handle only in memory for the current session. Do not serialize it into project JSON, browser storage, logs, or UI text, and do not expose or transmit a filesystem path.
+
+### 28.2 Export dialog
+
+- CSV export and project export use `showSaveFilePicker()` when both the API and a retained audio handle are available.
+- Prepare and validate the export content and suggested filename synchronously before opening the picker, preserving the click's user activation. Do not insert unrelated asynchronous work before `showSaveFilePicker()`.
+- Pass the retained audio handle as `startIn`, so the save dialog initially opens in the audio file's directory. The user may still choose another directory or filename in the dialog.
+- Provide appropriate file types for CSV and project JSON and pass the generated name as `suggestedName`.
+- Write through `createWritable()`, close the stream, and only then show success. The success message uses the actual saved handle name, which may differ from the suggested name.
+- `AbortError` means the user cancelled: show no error and do not fall back to an ordinary download.
+- Permission or write failures show a clear Japanese error and do not silently download a second copy.
+- When the API or retained handle is unavailable, keep the existing ordinary-download fallback with the same generated filename.
+
+### 28.3 Timestamp filename setting
+
+- Add boolean generator setting `appendExportTimestamp`, default `true`.
+- Show it in the output area as `ファイル名に日時を付ける`. Persist it with generator settings and include it in project settings like other generator settings.
+- Legacy persisted/project settings without the field load as `true`. If present, it must be boolean; invalid values follow existing settings-validation behavior.
+- When enabled, always append local time formatted `_yyyymmdd-hhmmss` with zero padding. The save-dialog flow cannot reliably pre-check whether the suggested name already exists, so do not make the timestamp conditional on a collision check.
+- CSV name: `<audio-base><outputSuffix>_<yyyymmdd-hhmmss>.csv`, for example `track_UFO_20261226-033419.csv`.
+- Project name: `<audio-base>_<yyyymmdd-hhmmss>.ufocsv.json`, for example `track_20261226-033419.ufocsv.json`.
+- When disabled, preserve legacy names `<audio-base><outputSuffix>.csv` and `<audio-base>.ufocsv.json`. Selecting an existing file in the save dialog follows the browser/OS overwrite confirmation.
+- Preserve the audio base name as far as possible. Replace only characters invalid in a filename; do not apply the output-suffix fallback (`_UFO`) to the audio base name.
+
+### 28.4 Acceptance
+
+- Unit tests cover timestamp formatting/naming for CSV and project, timestamp on/off, legacy setting default/validation, audio-handle association in mixed intake where practical, cancellation, write success/failure, and fallback selection.
+- Browser-check in Chrome or Edge: drag-and-drop audio, file-picker audio, save dialog initially opening beside the audio, suggested names, cancel, timestamp on/off, overwrite confirmation with timestamp off, and ordinary-download fallback when no handle/API is available.
+- Existing synchronous CSV regeneration/validation before export must remain intact.
