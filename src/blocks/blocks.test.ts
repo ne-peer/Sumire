@@ -217,6 +217,26 @@ describe("Stage 18 random placement", () => {
       maxLengthSec: 12,
     });
   });
+
+  it("defaults random placement lengths to 10–20 seconds", () => {
+    expect(correctRandomPlacementRange(Number.NaN, Number.NaN, "minimum")).toEqual({
+      minLengthSec: 10,
+      maxLengthSec: 20,
+    });
+    const blocks = createRandomPlacements({
+      durationSec: 63,
+      selectedDefinitionIds: ["builtin-tease", "builtin-normal"],
+      definitions: [...BUILTIN_BLOCK_DEFINITIONS],
+      randomSeed: 1234,
+      allowDuplicates: true,
+    });
+    expect(blocks.length).toBeGreaterThan(1);
+    for (const block of blocks.slice(0, -1)) {
+      const length = block.endSec - block.startSec;
+      expect(length).toBeGreaterThanOrEqual(10);
+      expect(length).toBeLessThanOrEqual(20);
+    }
+  });
 });
 
 describe("Stage 16 stimulation definitions", () => {

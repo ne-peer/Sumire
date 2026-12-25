@@ -61,6 +61,11 @@ import { BlockLane } from "./BlockLane";
 import { formatPercent, formatTime } from "./format";
 import { SettingsPanel } from "./SettingsPanel";
 import { DefinitionEditor } from "./DefinitionEditor";
+import {
+  loadDefinitionEditorExpanded,
+  persistDefinitionEditorExpanded,
+  shouldConfirmPlacementReplacement,
+} from "./definitionEditorAccordion";
 import { StatsPanel } from "./StatsPanel";
 import { Waveform, type TimeRange } from "./Waveform";
 
@@ -168,6 +173,9 @@ export function App() {
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null);
   const [selection, setSelection] = useState<TimeRange | null>(null);
   const [settings, setSettings] = useState<GeneratorSettings>(loadPersistedSettings);
+  const [definitionEditorExpanded, setDefinitionEditorExpanded] = useState(
+    loadDefinitionEditorExpanded,
+  );
   const [pendingProject, setPendingProject] = useState<ProjectData | null>(null);
   const [pendingReference, setPendingReference] = useState<ReferenceCsvResult | null>(null);
   const [pendingReferenceText, setPendingReferenceText] = useState<string | null>(null);
@@ -253,6 +261,10 @@ export function App() {
       // Persistence is optional; the current session remains usable.
     }
   }, [settings]);
+
+  useEffect(() => {
+    persistDefinitionEditorExpanded(definitionEditorExpanded);
+  }, [definitionEditorExpanded]);
 
   useEffect(() => {
     try {
@@ -410,9 +422,10 @@ export function App() {
     allowDuplicates: boolean,
   ) => {
     if (!analysis) return;
-    if (!window.confirm(
-      "現在の全配置をランダム配置で置き換えます。元の配置はUndoで復元できます。続行しますか？",
-    )) return;
+    if (shouldConfirmPlacementReplacement(blocks, analysis.durationSec) &&
+        !window.confirm(
+          "現在の全配置をランダム配置で置き換えます。元の配置はUndoで復元できます。続行しますか？",
+        )) return;
     const next = createRandomPlacements({
       durationSec: analysis.durationSec,
       minPlacementLengthSec: minLengthSec,
@@ -1144,6 +1157,25 @@ export function App() {
 
         {analysis && motion && (
           <>
+            <DefinitionEditor
+              expanded={definitionEditorExpanded}
+              onToggleExpanded={() =>
+                setDefinitionEditorExpanded((expanded) => !expanded)
+              }
+              definitions={blockDefinitions}
+              placements={blocks}
+              durationSec={analysis.durationSec}
+              onUpdate={handleUpdateDefinition}
+              onCreate={handleCreateDefinition}
+              onDuplicate={handleDuplicateDefinition}
+              onDelete={handleDeleteDefinition}
+              onReorder={handleReorderDefinition}
+              onReset={handleResetDefinition}
+              onImport={handleImportDefinitions}
+              onExport={handleExportDefinitions}
+              onRandomPlacement={handleRandomPlacement}
+            />
+
             <section className="panel-card" aria-label="波形・ブロックエディター">
               <div className="editor-header">
                 <h2>波形・スピード曲線・ブロック編集</h2>
@@ -1363,23 +1395,6 @@ export function App() {
                 onStopAtPlayhead={handleStopAtPlayhead}
               />
             </section>
-
-            {analysis && (
-              <DefinitionEditor
-                definitions={blockDefinitions}
-                placements={blocks}
-                durationSec={analysis.durationSec}
-                onUpdate={handleUpdateDefinition}
-                onCreate={handleCreateDefinition}
-                onDuplicate={handleDuplicateDefinition}
-                onDelete={handleDeleteDefinition}
-                onReorder={handleReorderDefinition}
-                onReset={handleResetDefinition}
-                onImport={handleImportDefinitions}
-                onExport={handleExportDefinitions}
-                onRandomPlacement={handleRandomPlacement}
-              />
-            )}
 
             <StatsPanel
               stats={motion.stats}

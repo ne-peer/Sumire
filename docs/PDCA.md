@@ -226,3 +226,7 @@ Owner requested CSV/project output beside the loaded audio file, with `_yyyymmdd
 ## 2026-12-26: Definition-editor complexity feedback
 
 Owner felt the many difficult settings made Sumire look hard to use. The response is presentation-only: move definitions above playback, collapse them by default with remembered state, and keep random placement available from the collapsed heading. Expanded behavior stays the same, editor state is preserved while collapsed, random length defaults become 10–20 seconds, and replacement confirmation is skipped only for the untouched initial layout. Validate that the first screen feels simpler without making definition editing or random settings harder to find.
+
+## 2026-12-26: Silence threshold shortcut feedback
+
+After Stage 25 UI approval, owner requested a less prominent silence-stop checkbox beside random placement and right alignment of the expanded random action row. The checkbox maps directly to the existing threshold setting (`-35 dB` when checked, automatic when unchecked), avoiding another hidden state. Validate settings-field synchronization and that the muted checkbox remains discoverable without competing with the primary button.

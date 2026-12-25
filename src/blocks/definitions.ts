@@ -640,7 +640,7 @@ export function correctRandomPlacementRange(
   maxLengthSec: number,
   edited: "minimum" | "maximum",
 ): { minLengthSec: number; maxLengthSec: number } {
-  let min = Number.isInteger(minLengthSec) ? Math.max(1, minLengthSec) : 5;
+  let min = Number.isInteger(minLengthSec) ? Math.max(1, minLengthSec) : 10;
   let max = Number.isInteger(maxLengthSec) ? Math.max(1, maxLengthSec) : 20;
   if (edited === "minimum" && min > max) max = min;
   if (edited === "maximum" && max < min) min = max;
@@ -653,10 +653,10 @@ export function createRandomPlacements(
   const durationSec = Number.isFinite(options.durationSec)
     ? Math.max(0, options.durationSec)
     : 0;
-  const rawMin = options.minPlacementLengthSec ?? 5;
+  const rawMin = options.minPlacementLengthSec ?? 10;
   const rawMax = options.maxPlacementLengthSec ?? 20;
   const minPlacementLengthSec =
-    Number.isFinite(rawMin) ? Math.max(1, Math.round(rawMin)) : 5;
+    Number.isFinite(rawMin) ? Math.max(1, Math.round(rawMin)) : 10;
   const maxPlacementLengthSec =
     Number.isFinite(rawMax) ? Math.max(minPlacementLengthSec, Math.round(rawMax)) : minPlacementLengthSec;
   const normalizedMin = Math.min(minPlacementLengthSec, maxPlacementLengthSec);

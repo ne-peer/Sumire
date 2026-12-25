@@ -11,8 +11,11 @@ import {
   type BlockPattern,
   type BlockDirection,
 } from "../blocks/definitions";
+import { getRandomPlacementButtonVisibility } from "./definitionEditorAccordion";
 
 interface DefinitionEditorProps {
+  expanded: boolean;
+  onToggleExpanded: () => void;
   definitions: readonly BlockDefinition[];
   placements: readonly import("../blocks/types").Block[];
   durationSec: number;
@@ -33,6 +36,8 @@ interface DefinitionEditorProps {
 }
 
 export function DefinitionEditor({
+  expanded,
+  onToggleExpanded,
   definitions,
   placements,
   durationSec,
@@ -73,7 +78,7 @@ export function DefinitionEditor({
       ...newlyAddedIds.filter((id) => !current.includes(id)),
     ]);
   }, [definitions]);
-  const [minPlacementLength, setMinPlacementLength] = useState("5");
+  const [minPlacementLength, setMinPlacementLength] = useState("10");
   const [maxPlacementLength, setMaxPlacementLength] = useState("20");
   const [allowDuplicates, setAllowDuplicates] = useState(false);
   const [importError, setImportError] = useState<string | null>(null);
@@ -121,323 +126,352 @@ export function DefinitionEditor({
   const poolCanRun = canUseRandomPlacement(poolIds);
   const minLength = Number(minPlacementLength);
   const maxLength = Number(maxPlacementLength);
+  const randomPlacementDisabled =
+    !poolCanRun ||
+    !Number.isInteger(minLength) ||
+    !Number.isInteger(maxLength) ||
+    minLength < 1 ||
+    maxLength < 1;
+  const randomButtonVisibility = getRandomPlacementButtonVisibility(expanded);
+  const runRandomPlacement = () =>
+    onRandomPlacement(poolIds, minLength, maxLength, allowDuplicates);
 
   return (
-    <section className="panel-card" aria-label="刺激ブロック定義">
-      <h2>刺激ブロック定義</h2>
-      <div className="definition-layout">
-        <div className="definition-list" role="list" aria-label="ブロック定義一覧">
-          {definitions.map((definition, index) => (
-            <div
-              key={definition.id}
-              onDragOver={(event) => {
-                event.preventDefault();
-                setDropIndex(index);
-              }}
-              onDrop={(event) => {
-                event.preventDefault();
-                if (dragFromIndex !== null && dragFromIndex !== index) {
-                  onReorder(dragFromIndex, index);
-                }
-                setDragFromIndex(null);
-                setDropIndex(null);
-              }}
-              className={`definition-row${selected.id === definition.id ? " definition-row--selected" : ""}${dropIndex === index ? " definition-row--drop-target" : ""}`}
-              draggable={false}
-            >
-              <button
-                type="button"
-                className="definition-drag-handle"
-                draggable
-                aria-label={`${definition.name} をドラッグして並べ替え`}
-                onDragStart={(event) => {
-                  event.stopPropagation();
-                  setDragFromIndex(index);
-                  event.dataTransfer.effectAllowed = "move";
+    <section className="panel-card definition-accordion" aria-label="刺激ブロック定義">
+      <div className="definition-accordion__heading-row">
+        <h2>
+          <button
+            type="button"
+            className="definition-accordion__toggle"
+            aria-expanded={expanded}
+            aria-controls="definition-editor-content"
+            onClick={onToggleExpanded}
+          >
+            <span className="definition-accordion__indicator" aria-hidden="true">
+              {expanded ? "▾" : "▸"}
+            </span>
+            刺激ブロック定義
+          </button>
+        </h2>
+        {randomButtonVisibility.heading && (
+          <button
+            type="button"
+            className="primary-button"
+            disabled={randomPlacementDisabled}
+            onClick={runRandomPlacement}
+          >
+            ランダム配置
+          </button>
+        )}
+      </div>
+      <div
+        id="definition-editor-content"
+        className="definition-accordion__content"
+        hidden={!expanded}
+      >
+        <div className="definition-layout">
+          <div className="definition-list" role="list" aria-label="ブロック定義一覧">
+            {definitions.map((definition, index) => (
+              <div
+                key={definition.id}
+                onDragOver={(event) => {
+                  event.preventDefault();
+                  setDropIndex(index);
                 }}
-                onDragEnd={() => {
+                onDrop={(event) => {
+                  event.preventDefault();
+                  if (dragFromIndex !== null && dragFromIndex !== index) {
+                    onReorder(dragFromIndex, index);
+                  }
                   setDragFromIndex(null);
                   setDropIndex(null);
                 }}
-                onClick={(event) => event.stopPropagation()}
+                className={`definition-row${selected.id === definition.id ? " definition-row--selected" : ""}${dropIndex === index ? " definition-row--drop-target" : ""}`}
+                draggable={false}
               >
-                ⋮⋮
-              </button>
-              <button
-                type="button"
-                className="definition-row__select"
-                onClick={() => setSelectedId(definition.id)}
-              >
-                <span
-                  className="block-type-swatch"
-                  style={{ backgroundColor: definition.color }}
-                  aria-hidden="true"
-                />
-                <span>{definition.name}</span>
-              </button>
-            </div>
-          ))}
-          {definitions.length < MAX_BLOCK_DEFINITIONS && (
-            <button type="button" className="secondary-button" onClick={onCreate}>
-              定義を追加
-            </button>
-          )}
-        </div>
-
-        <div className="definition-editor">
-          <label>
-            名前
-            <input
-              type="text"
-              value={selected.name}
-              onChange={(event) => update({ name: event.target.value })}
-            />
-          </label>
-          <label>
-            色
-            <input
-              type="color"
-              value={selected.color}
-              onChange={(event) => update({ color: event.target.value })}
-            />
-          </label>
-
-          {isStop ? (
-            <p className="definition-readonly">停止定義: 速度は常に 0 固定です。</p>
-          ) : (
-            <>
-              <label>
-                パターン
-                <select
-                  value={selected.pattern}
-                  onChange={(event) =>
-                    update({ pattern: event.target.value as BlockPattern })
-                  }
+                <button
+                  type="button"
+                  className="definition-drag-handle"
+                  draggable
+                  aria-label={`${definition.name} をドラッグして並べ替え`}
+                  onDragStart={(event) => {
+                    event.stopPropagation();
+                    setDragFromIndex(index);
+                    event.dataTransfer.effectAllowed = "move";
+                  }}
+                  onDragEnd={() => {
+                    setDragFromIndex(null);
+                    setDropIndex(null);
+                  }}
+                  onClick={(event) => event.stopPropagation()}
                 >
-                  <option value="reversal">反転回転</option>
-                  <option value="stop_rotation">停止 + 回転</option>
-                  <option value="acceleration">加速/減速（片方向）</option>
-                  <option value="constant">一定速度（片方向）</option>
-                </select>
-              </label>
+                  ⋮⋮
+                </button>
+                <button
+                  type="button"
+                  className="definition-row__select"
+                  onClick={() => setSelectedId(definition.id)}
+                >
+                  <span
+                    className="block-type-swatch"
+                    style={{ backgroundColor: definition.color }}
+                    aria-hidden="true"
+                  />
+                  <span>{definition.name}</span>
+                </button>
+              </div>
+            ))}
+            {definitions.length < MAX_BLOCK_DEFINITIONS && (
+              <button type="button" className="secondary-button" onClick={onCreate}>
+                定義を追加
+              </button>
+            )}
+          </div>
 
-              {selected.pattern === "acceleration" ? (
-                <>
-                  <label>低速
-                    <input type="number" min="1" max="100" value={selected.lowSpeed}
-                      onChange={(event) => update({ lowSpeed: Number(event.target.value) })} />
-                  </label>
-                  <label>高速
-                    <input type="number" min="1" max="100" value={selected.highSpeed}
-                      onChange={(event) => update({ highSpeed: Number(event.target.value) })} />
-                  </label>
-                  <label>方向
-                    <select value={selected.direction}
-                      onChange={(event) => update({ direction: event.target.value as BlockDirection })}>
-                      <option value="right">右 / 時計回り</option>
-                      <option value="left">左 / 反時計回り</option>
-                    </select>
-                  </label>
-                  <label className="definition-checkbox">
-                    <input type="checkbox" checked={selected.smoothAcceleration}
-                      onChange={(event) => update({ smoothAcceleration: event.target.checked })} />
-                    滑らかな加速/減速
-                  </label>
-                </>
-              ) : selected.pattern === "constant" ? (
-                <>
+          <div className="definition-editor">
+            <label>
+              名前
+              <input
+                type="text"
+                value={selected.name}
+                onChange={(event) => update({ name: event.target.value })}
+              />
+            </label>
+            <label>
+              色
+              <input
+                type="color"
+                value={selected.color}
+                onChange={(event) => update({ color: event.target.value })}
+              />
+            </label>
+
+            {isStop ? (
+              <p className="definition-readonly">停止定義: 速度は常に 0 固定です。</p>
+            ) : (
+              <>
+                <label>
+                  パターン
+                  <select
+                    value={selected.pattern}
+                    onChange={(event) =>
+                      update({ pattern: event.target.value as BlockPattern })
+                    }
+                  >
+                    <option value="reversal">反転回転</option>
+                    <option value="stop_rotation">停止 + 回転</option>
+                    <option value="acceleration">加速/減速（片方向）</option>
+                    <option value="constant">一定速度（片方向）</option>
+                  </select>
+                </label>
+
+                {selected.pattern === "acceleration" ? (
+                  <>
+                    <label>低速
+                      <input type="number" min="1" max="100" value={selected.lowSpeed}
+                        onChange={(event) => update({ lowSpeed: Number(event.target.value) })} />
+                    </label>
+                    <label>高速
+                      <input type="number" min="1" max="100" value={selected.highSpeed}
+                        onChange={(event) => update({ highSpeed: Number(event.target.value) })} />
+                    </label>
+                    <label>方向
+                      <select value={selected.direction}
+                        onChange={(event) => update({ direction: event.target.value as BlockDirection })}>
+                        <option value="right">右 / 時計回り</option>
+                        <option value="left">左 / 反時計回り</option>
+                      </select>
+                    </label>
+                    <label className="definition-checkbox">
+                      <input type="checkbox" checked={selected.smoothAcceleration}
+                        onChange={(event) => update({ smoothAcceleration: event.target.checked })} />
+                      滑らかな加速/減速
+                    </label>
+                  </>
+                ) : selected.pattern === "constant" ? (
+                  <>
+                    <label>速度
+                      <input type="number" min="1" max="100" value={selected.speed}
+                        onChange={(event) => update({ speed: Number(event.target.value) })} />
+                    </label>
+                    <label>方向
+                      <select value={selected.direction}
+                        onChange={(event) => update({ direction: event.target.value as BlockDirection })}>
+                        <option value="right">右 / 時計回り</option>
+                        <option value="left">左 / 反時計回り</option>
+                      </select>
+                    </label>
+                  </>
+                ) : (
                   <label>速度
                     <input type="number" min="1" max="100" value={selected.speed}
                       onChange={(event) => update({ speed: Number(event.target.value) })} />
                   </label>
-                  <label>方向
-                    <select value={selected.direction}
-                      onChange={(event) => update({ direction: event.target.value as BlockDirection })}>
-                      <option value="right">右 / 時計回り</option>
-                      <option value="left">左 / 反時計回り</option>
-                    </select>
-                  </label>
-                </>
-              ) : (
-                <label>速度
-                  <input type="number" min="1" max="100" value={selected.speed}
-                    onChange={(event) => update({ speed: Number(event.target.value) })} />
+                )}
+
+                <label>
+                  反転頻度 (0–10)
+                  <input type="number" min="0" max="10" step="1" value={selected.reversalFrequency}
+                    onChange={(event) => update({ reversalFrequency: Number(event.target.value) })} />
+                  <small>目安: 約 {reversalIntervalHint(selected.reversalFrequency)}</small>
                 </label>
+                <label className="definition-checkbox">
+                  <input type="checkbox" checked={selected.reversalJitterEnabled}
+                    onChange={(event) => update({ reversalJitterEnabled: event.target.checked })} />
+                  反転の揺らぎ
+                </label>
+
+                <label>休止時間（秒）
+                  <input type="number" min="0" step="0.1" value={selected.restDurationSec}
+                    onChange={(event) => update({ restDurationSec: Number(event.target.value) })} />
+                </label>
+                <label>
+                  休止頻度 (0–100)
+                  <input type="number" min="0" max="100" step="1" value={selected.restFrequency}
+                    onChange={(event) => update({ restFrequency: Number(event.target.value) })} />
+                  <small>{selected.restFrequency === 0
+                    ? "休止なし"
+                    : `目安: 約 ${restIntervalHint(selected.restFrequency)} ごとに休止`}</small>
+                </label>
+                <label className="definition-checkbox">
+                  <input type="checkbox" checked={selected.restJitterEnabled}
+                    onChange={(event) => update({ restJitterEnabled: event.target.checked })} />
+                  休止の揺らぎ
+                </label>
+                <label className="definition-checkbox">
+                  <input type="checkbox" checked={selected.silenceMoves}
+                    onChange={(event) => update({ silenceMoves: event.target.checked })} />
+                  無音区間も動作
+                </label>
+              </>
+            )}
+
+            <div className="definition-actions">
+              {selected.builtIn && (
+                <button
+                  type="button"
+                  className="secondary-button"
+                  onClick={() => {
+                    if (window.confirm("この組み込み定義を既定値へリセットしますか？配置は変更されません。")) {
+                      onReset(selected.id);
+                    }
+                  }}
+                >
+                 既定値に戻す
+                </button>
               )}
-
-              <label>
-                反転頻度 (0–10)
-                <input type="number" min="0" max="10" step="1" value={selected.reversalFrequency}
-                  onChange={(event) => update({ reversalFrequency: Number(event.target.value) })} />
-                <small>目安: 約 {reversalIntervalHint(selected.reversalFrequency)}</small>
-              </label>
-              <label className="definition-checkbox">
-                <input type="checkbox" checked={selected.reversalJitterEnabled}
-                  onChange={(event) => update({ reversalJitterEnabled: event.target.checked })} />
-                反転の揺らぎ
-              </label>
-
-              <label>休止時間（秒）
-                <input type="number" min="0" step="0.1" value={selected.restDurationSec}
-                  onChange={(event) => update({ restDurationSec: Number(event.target.value) })} />
-              </label>
-              <label>
-                休止頻度 (0–100)
-                <input type="number" min="0" max="100" step="1" value={selected.restFrequency}
-                  onChange={(event) => update({ restFrequency: Number(event.target.value) })} />
-                <small>{selected.restFrequency === 0
-                  ? "休止なし"
-                  : `目安: 約 ${restIntervalHint(selected.restFrequency)} ごとに休止`}</small>
-              </label>
-              <label className="definition-checkbox">
-                <input type="checkbox" checked={selected.restJitterEnabled}
-                  onChange={(event) => update({ restJitterEnabled: event.target.checked })} />
-                休止の揺らぎ
-              </label>
-              <label className="definition-checkbox">
-                <input type="checkbox" checked={selected.silenceMoves}
-                  onChange={(event) => update({ silenceMoves: event.target.checked })} />
-                無音区間も動作
-              </label>
-            </>
-          )}
-
-          <div className="definition-actions">
-            {selected.builtIn && (
+              <button type="button" className="secondary-button" onClick={() => onDuplicate(selected.id)}>
+                複製
+              </button>
               <button
                 type="button"
-                className="secondary-button"
-                onClick={() => {
-                  if (window.confirm("この組み込み定義を既定値へリセットしますか？配置は変更されません。")) {
-                    onReset(selected.id);
-                  }
-                }}
+                className="danger-button"
+                disabled={selected.builtIn}
+                onClick={() => onDelete(selected.id)}
               >
-               既定値に戻す
+                削除{usedCount > 0 ? `（配置 ${usedCount} 件）` : ""}
               </button>
-            )}
-            <button type="button" className="secondary-button" onClick={() => onDuplicate(selected.id)}>
-              複製
-            </button>
-            <button
-              type="button"
-              className="danger-button"
-              disabled={selected.builtIn}
-              onClick={() => onDelete(selected.id)}
-            >
-              削除{usedCount > 0 ? `（配置 ${usedCount} 件）` : ""}
-            </button>
+            </div>
           </div>
         </div>
-      </div>
 
-      <div className="definition-file-actions">
-        <button type="button" className="primary-button" onClick={onExport}>
-          定義ファイルを書き出す
-        </button>
-        <label className="secondary-button definition-import-button">
-          定義ファイルを読み込む
-          <input
-            type="file"
-            accept=".json,application/json"
-            onChange={(event) => void handleImport(event.target.files?.[0])}
-          />
-        </label>
-        {importError && <pre className="export-message export-message--error">{importError}</pre>}
-      </div>
+        <div className="definition-file-actions">
+          <button type="button" className="primary-button" onClick={onExport}>
+            定義ファイルを書き出す
+          </button>
+          <label className="secondary-button definition-import-button">
+            定義ファイルを読み込む
+            <input
+              type="file"
+              accept=".json,application/json"
+              onChange={(event) => void handleImport(event.target.files?.[0])}
+            />
+          </label>
+          {importError && <pre className="export-message export-message--error">{importError}</pre>}
+        </div>
 
-      <div className="random-placement">
-        <h3>ランダム配置</h3>
-        <p>対象トラック {formatDuration(durationSec)}（全体を置き換え）</p>
-        <div className="definition-pool" aria-label="ランダム配置の定義プール">
-          {definitions.map((definition) => (
-            <label key={definition.id}>
+        <div className="random-placement">
+          <h3>ランダム配置</h3>
+          <p>対象トラック {formatDuration(durationSec)}（全体を置き換え）</p>
+          <div className="definition-pool" aria-label="ランダム配置の定義プール">
+            {definitions.map((definition) => (
+              <label key={definition.id}>
+                <input
+                  type="checkbox"
+                  checked={poolIds.includes(definition.id)}
+                  onChange={() => togglePool(definition.id)}
+                />
+                <span className="block-type-swatch" style={{ backgroundColor: definition.color }} />
+                {definition.name}
+              </label>
+            ))}
+          </div>
+          <div className="random-placement__options">
+            <label>
+              最小配置長（秒）
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={minPlacementLength}
+                onChange={(event) => {
+                  setMinPlacementLength(event.target.value);
+                  const entered = Number(event.target.value);
+                  if (Number.isInteger(entered) && entered >= 1 &&
+                      entered > maxLength) {
+                    const corrected = correctRandomPlacementRange(
+                      entered,
+                      maxLength,
+                      "minimum",
+                    );
+                    setMaxPlacementLength(String(corrected.maxLengthSec));
+                  }
+                }}
+              />
+            </label>
+            <label>
+              最大配置長（秒）
+              <input
+                type="number"
+                min="1"
+                step="1"
+                value={maxPlacementLength}
+                onChange={(event) => {
+                  setMaxPlacementLength(event.target.value);
+                  const entered = Number(event.target.value);
+                  if (Number.isInteger(entered) && entered >= 1 &&
+                      entered < minLength) {
+                    const corrected = correctRandomPlacementRange(
+                      minLength,
+                      entered,
+                      "maximum",
+                    );
+                    setMinPlacementLength(String(corrected.minLengthSec));
+                  }
+                }}
+              />
+            </label>
+            <label className="definition-checkbox">
               <input
                 type="checkbox"
-                checked={poolIds.includes(definition.id)}
-                onChange={() => togglePool(definition.id)}
+                checked={allowDuplicates}
+                onChange={(event) => setAllowDuplicates(event.target.checked)}
               />
-              <span className="block-type-swatch" style={{ backgroundColor: definition.color }} />
-              {definition.name}
+              同じ定義の連続を許可
             </label>
-          ))}
+            {randomButtonVisibility.inner && (
+              <button
+                type="button"
+                className="primary-button"
+                disabled={randomPlacementDisabled}
+                onClick={runRandomPlacement}
+              >
+                ランダム配置
+              </button>
+            )}
+          </div>
+          {!poolCanRun && <small>ランダム配置には定義を2件以上選択してください。</small>}
         </div>
-        <div className="random-placement__options">
-          <label>
-            最小配置長（秒）
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={minPlacementLength}
-              onChange={(event) => {
-                setMinPlacementLength(event.target.value);
-                const entered = Number(event.target.value);
-                if (Number.isInteger(entered) && entered >= 1 &&
-                    entered > maxLength) {
-                  const corrected = correctRandomPlacementRange(
-                    entered,
-                    maxLength,
-                    "minimum",
-                  );
-                  setMaxPlacementLength(String(corrected.maxLengthSec));
-                }
-              }}
-            />
-          </label>
-          <label>
-            最大配置長（秒）
-            <input
-              type="number"
-              min="1"
-              step="1"
-              value={maxPlacementLength}
-              onChange={(event) => {
-                setMaxPlacementLength(event.target.value);
-                const entered = Number(event.target.value);
-                if (Number.isInteger(entered) && entered >= 1 &&
-                    entered < minLength) {
-                  const corrected = correctRandomPlacementRange(
-                    minLength,
-                    entered,
-                    "maximum",
-                  );
-                  setMinPlacementLength(String(corrected.minLengthSec));
-                }
-              }}
-            />
-          </label>
-          <label className="definition-checkbox">
-            <input
-              type="checkbox"
-              checked={allowDuplicates}
-              onChange={(event) => setAllowDuplicates(event.target.checked)}
-            />
-            同じ定義の連続を許可
-          </label>
-          <button
-            type="button"
-            className="primary-button"
-            disabled={
-              !poolCanRun ||
-              !Number.isInteger(minLength) ||
-              !Number.isInteger(maxLength) ||
-              minLength < 1 ||
-              maxLength < 1
-            }
-            onClick={() =>
-              onRandomPlacement(
-                poolIds,
-                minLength,
-                maxLength,
-                allowDuplicates,
-              )
-            }
-          >
-            ランダム配置
-          </button>
-        </div>
-        {!poolCanRun && <small>ランダム配置には定義を2件以上選択してください。</small>}
       </div>
     </section>
   );

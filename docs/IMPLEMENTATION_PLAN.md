@@ -648,6 +648,23 @@ Checkpoint: definitions start collapsed above playback after first use, random p
 
 Suggested commit: `feat: collapse definition editor above playback`
 
+## Stage 26: Silence-stop shortcut beside random placement
+
+Goal: expose the common `-35 dB` silence threshold as a subtle checkbox beside random placement without adding a separate setting.
+
+- Follow SPEC section 30.
+- Add `無音区間はなるべく停止する` immediately right of the collapsed heading random-placement button.
+- Expanded: right-align the inner random-placement action row and place the same checkbox right of its button.
+- Style the checkbox smaller/muted; preserve readable narrow-width wrapping.
+- Derive checked state exactly from `silenceThresholdDb === -35`; checking sets `-35`, unchecking sets `null` (automatic/empty settings field).
+- Synchronize with manual threshold editing in settings in both directions. Do not add a separate persisted boolean or change per-definition silence behavior.
+- Add focused tests for derivation/transitions where practical.
+- Update README and docs/STATE.md. Browser-check collapsed/expanded placement, right alignment, settings synchronization, motion/export threshold use, and narrow layout.
+
+Checkpoint: the subtle silence-stop checkbox is available beside random placement in both accordion states and exactly controls the existing `-35 dB` versus automatic threshold setting.
+
+Suggested commit: `feat: add silence-stop shortcut beside random placement`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -691,5 +708,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 23 frequency controls: stronger logic/GUI model; escalate for migration or motion-timer regressions.
 - Stage 24 save beside audio: stronger GUI/logic model; escalate for File System Access API typing, user-activation, or intake-handle association issues.
 - Stage 25 collapsible definition editor: routine GUI/logic model; escalate for layout/state-preservation regressions.
+- Stage 26 silence-stop shortcut: routine GUI/logic model; escalate only for settings-synchronization regressions.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

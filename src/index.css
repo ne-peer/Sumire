@@ -210,6 +210,53 @@ body {
   font-size: 1.1rem;
 }
 
+.definition-accordion__heading-row {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 0.65rem;
+}
+
+.definition-accordion__heading-row h2 {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.definition-accordion__heading-row > .primary-button {
+  flex-shrink: 0;
+  white-space: nowrap;
+}
+
+.definition-accordion__toggle {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  gap: 0.55rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.definition-accordion__toggle:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+  border-radius: 2px;
+}
+
+.definition-accordion__indicator {
+  width: 1rem;
+  color: var(--color-primary);
+  font-size: 1.1rem;
+}
+
+.definition-accordion__content {
+  margin-top: 0.8rem;
+}
+
 .editor-header {
   display: flex;
   flex-wrap: wrap;

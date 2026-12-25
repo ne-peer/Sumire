@@ -1009,3 +1009,26 @@ This section supersedes the previous placement of the stimulation-block definiti
 
 - Tests cover persisted accordion state parsing/fallback, collapsed/expanded random-button visibility logic where practical, default 10/20 lengths, initial-layout detection, and confirmation required/skipped decisions.
 - Browser-check desktop and narrow widths: section above playback, collapsed first visit, state restored after reload, heading random button only while collapsed, inner random button while expanded, preserved pool/length state after collapse/reopen, no-confirmation first random placement, confirmation on the second, and Undo.
+
+## 30. Silence-stop shortcut beside random placement
+
+### 30.1 Checkbox placement and appearance
+
+- Add a subtle checkbox labeled `無音区間はなるべく停止する` immediately to the right of the random-placement button.
+- While the definition accordion is collapsed, it appears to the right of the heading-row random-placement button.
+- While expanded, the inner random-placement action row is right-aligned, with the random-placement button followed by the same checkbox on its right.
+- Use smaller, muted styling than the primary random-placement button so the checkbox does not compete visually. Keep it readable and operable at narrow widths, wrapping without overlap when necessary.
+
+### 30.2 Threshold behavior
+
+- The checkbox is a shortcut for the existing generator setting `silenceThresholdDb`; do not add a separate persisted boolean.
+- It is checked exactly when `silenceThresholdDb === -35`. It is unchecked for automatic (`null`) and for every other manual threshold.
+- Checking it immediately sets `silenceThresholdDb` to `-35`. Unchecking it immediately sets `silenceThresholdDb` to `null`, shown as an empty/automatic threshold field in settings.
+- If the threshold is manually edited in settings to `-35`, the checkbox becomes checked. Editing it to another value or clearing it unchecks the checkbox. Checking the box overwrites another manual threshold with `-35`; unchecking after that returns to automatic rather than restoring the overwritten value.
+- Persist and project-save the resulting threshold through the existing generator-settings flow. Motion regeneration and export must use the updated threshold through the existing settings path.
+- This shortcut changes only silence detection threshold. It does not change per-definition `silenceMoves`, block placements, random pool/length settings, or analysis source.
+
+### 30.3 Acceptance
+
+- Tests cover checked-state derivation for `-35`, `null`, and another manual value, plus check/uncheck transitions to `-35`/`null` where practical.
+- Browser-check collapsed and expanded layouts, right-aligned inner action row, checkbox position/style, settings-field synchronization in both directions, motion/export using the changed threshold, and narrow-width wrapping.

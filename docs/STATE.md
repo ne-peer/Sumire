@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-26
-- Phase: Stage 24 complete and committed; Stage 25 specified, not implemented. Native Stage 24 browser acceptance still pending
+- Phase: Stage 25 complete and owner UI-approved; Stage 26 specified, not implemented. Stage 24 native browser acceptance still pending
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 25 — collapsible definition editor above playback (SPEC section 29); owner verification of Stage 24 native dialogs remains pending
+- Next task: Stage 26 — silence-stop shortcut beside random placement (SPEC section 30); Stage 24 native dialog acceptance remains pending
 
 ## Current decisions
 
@@ -33,6 +33,46 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Random-placement pool defaults to every non-stop definition checked. Newly added/imported non-stop definitions join the pool; user-unchecked existing definitions stay unchecked.
 - Windows one-click launcher `Start-Sumire.cmd` was prepared for the repository root: first launch installs dependencies, then starts Vite on `127.0.0.1:5173` and opens the browser; if already running it only opens the browser. README documents it.
 - Stage 25 approved: move the definition editor above playback as a remembered accordion, collapsed on first use, shown only after audio load. Collapsed heading shows random placement on the right; expanded hides that button and keeps the existing inner button. Random defaults become 10–20 seconds. Replacement confirmation is skipped only for the exact untouched initial layout. No quick mode.
+- Stage 26 approved: add a subtle `無音区間はなるべく停止する` checkbox right of random placement in both collapsed heading and expanded inner action row; expanded action row becomes right-aligned. Checked exactly when silence threshold is -35 dB; checking sets -35, unchecking returns to automatic/null. No separate boolean.
+
+### 2026-12-26 Stage 25: Collapsible definition editor above playback
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Moved the definition editor above playback and wrapped its existing content in an accessible, persisted accordion that starts collapsed.
+  - Kept the editor mounted while collapsed so selection, random pool, length range, and duplicate setting survive toggling.
+  - Added a collapsed-heading random-placement button using the same current settings as the expanded button.
+  - Changed the random placement minimum default to 10 seconds and kept the maximum at 20 seconds.
+  - Made replacement confirmation depend on whether current definition IDs and boundaries match the generated initial layout; Undo continues to record the previous placements.
+  - Updated the Japanese README.
+- Files changed:
+  - `README.md`
+  - `docs/STATE.md`
+  - `src/blocks/blocks.test.ts`
+  - `src/blocks/definitions.ts`
+  - `src/index.css`
+  - `src/ui/App.tsx`
+  - `src/ui/DefinitionEditor.tsx`
+  - `src/ui/definitionEditorAccordion.test.ts`
+  - `src/ui/definitionEditorAccordion.ts`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - `git diff --check`
+- Test results:
+  - `npm test`: passed — 15 test files, 125 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - `git diff --check`: passed
+- Browser verification:
+  - Not performed. The accessible Computer Use browser inventory had no Sumire app page; the available Chrome windows were unrelated user tabs.
+- Known issues / owner verification:
+  - At desktop and narrow widths, verify the section is above playback, first-use collapse, persisted state after reload, and that only the appropriate random button is visible in each state.
+  - Verify selected definition and random settings survive collapse/reopen, first random placement skips confirmation, the next non-initial replacement confirms, and Undo restores the initial placements.
+  - Stage 24 native Chrome/Edge file-picker and save-dialog acceptance listed below remains pending.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Complete Stage 25 browser acceptance and the pending Stage 24 native browser checks, then choose the next task.
 
 ### 2026-12-26 Stage 24: Save CSV and project beside the audio file
 
@@ -70,7 +110,7 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Decisions needing human confirmation:
   - None.
 - Next recommended task:
-  - Complete the listed native browser acceptance checks, then select the next task; Stage 24 is the last stage currently defined in `docs/IMPLEMENTATION_PLAN.md`.
+  - Superseded by the Stage 25 task; the listed native browser acceptance checks remain pending.
 
 ### 2026-12-24 Stage 23: Definition editor usability and frequency controls
 
@@ -971,7 +1011,7 @@ Known issues:
 
 ## Next recommended task
 
-Complete Stage 24 native browser acceptance in Chrome or Edge; then select a follow-up task because no Stage 25 is currently defined.
+Complete Stage 25 browser acceptance and the pending Stage 24 native browser checks, then select the next task.
 
 ## Handoff template
 

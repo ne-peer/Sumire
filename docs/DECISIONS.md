@@ -313,3 +313,7 @@ CSV and project export should start in the loaded audio file's directory. The ow
 ## 2026-12-26: Collapsible definition editor
 
 The definition editor made the app look more complex than the common workflow requires. It moves above the playback section as an accordion, collapsed on first use with the open/closed state remembered in the browser. While collapsed, a random-placement button sits to the right of the heading and uses the current pool/settings; while expanded, that heading button hides and the existing button below the random settings remains. Random-placement default length changes to 10–20 seconds. Whole-placement confirmation is skipped only while placements are exactly the untouched initial layout; after that, confirmation returns and Undo remains available. A quick-mode draft mentioned during discussion was explicitly withdrawn and is not part of this decision.
+
+## 2026-12-26: Silence-stop shortcut
+
+A subtle `無音区間はなるべく停止する` checkbox sits immediately right of random placement, both in the collapsed accordion heading and in the expanded right-aligned inner action row. It is only a shortcut for the existing silence threshold: checked exactly at `-35 dB`, checking writes `-35`, and unchecking returns to automatic (`null`). No separate boolean is persisted, and per-definition silence behavior is unchanged.
