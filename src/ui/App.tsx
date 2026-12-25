@@ -1162,6 +1162,10 @@ export function App() {
               onToggleExpanded={() =>
                 setDefinitionEditorExpanded((expanded) => !expanded)
               }
+              silenceThresholdDb={settings.silenceThresholdDb}
+              onSilenceThresholdChange={(silenceThresholdDb) =>
+                setSettings((current) => ({ ...current, silenceThresholdDb }))
+              }
               definitions={blockDefinitions}
               placements={blocks}
               durationSec={analysis.durationSec}

@@ -12,10 +12,16 @@ import {
   type BlockDirection,
 } from "../blocks/definitions";
 import { getRandomPlacementButtonVisibility } from "./definitionEditorAccordion";
+import {
+  isSilenceStopShortcutChecked,
+  silenceStopShortcutThreshold,
+} from "./silenceStopShortcut";
 
 interface DefinitionEditorProps {
   expanded: boolean;
   onToggleExpanded: () => void;
+  silenceThresholdDb: number | null;
+  onSilenceThresholdChange: (threshold: number | null) => void;
   definitions: readonly BlockDefinition[];
   placements: readonly import("../blocks/types").Block[];
   durationSec: number;
@@ -38,6 +44,8 @@ interface DefinitionEditorProps {
 export function DefinitionEditor({
   expanded,
   onToggleExpanded,
+  silenceThresholdDb,
+  onSilenceThresholdChange,
   definitions,
   placements,
   durationSec,
@@ -135,6 +143,20 @@ export function DefinitionEditor({
   const randomButtonVisibility = getRandomPlacementButtonVisibility(expanded);
   const runRandomPlacement = () =>
     onRandomPlacement(poolIds, minLength, maxLength, allowDuplicates);
+  const silenceStopShortcut = (
+    <label className="silence-stop-shortcut">
+      <input
+        type="checkbox"
+        checked={isSilenceStopShortcutChecked(silenceThresholdDb)}
+        onChange={(event) =>
+          onSilenceThresholdChange(
+            silenceStopShortcutThreshold(event.target.checked),
+          )
+        }
+      />
+      <span>無音区間はなるべく停止する</span>
+    </label>
+  );
 
   return (
     <section className="panel-card definition-accordion" aria-label="刺激ブロック定義">
@@ -153,16 +175,19 @@ export function DefinitionEditor({
             刺激ブロック定義
           </button>
         </h2>
-        {randomButtonVisibility.heading && (
-          <button
-            type="button"
-            className="primary-button"
-            disabled={randomPlacementDisabled}
-            onClick={runRandomPlacement}
-          >
-            ランダム配置
-          </button>
-        )}
+        <div className="definition-accordion__actions">
+          {randomButtonVisibility.heading && (
+            <button
+              type="button"
+              className="primary-button"
+              disabled={randomPlacementDisabled}
+              onClick={runRandomPlacement}
+            >
+              ランダム配置
+            </button>
+          )}
+          {randomButtonVisibility.heading && silenceStopShortcut}
+        </div>
       </div>
       <div
         id="definition-editor-content"
@@ -459,7 +484,9 @@ export function DefinitionEditor({
               />
               同じ定義の連続を許可
             </label>
-            {randomButtonVisibility.inner && (
+          </div>
+          {randomButtonVisibility.inner && (
+            <div className="random-placement__actions">
               <button
                 type="button"
                 className="primary-button"
@@ -468,8 +495,9 @@ export function DefinitionEditor({
               >
                 ランダム配置
               </button>
-            )}
-          </div>
+              {silenceStopShortcut}
+            </div>
+          )}
           {!poolCanRun && <small>ランダム配置には定義を2件以上選択してください。</small>}
         </div>
       </div>

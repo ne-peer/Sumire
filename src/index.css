@@ -222,9 +222,13 @@ body {
   min-width: 0;
 }
 
-.definition-accordion__heading-row > .primary-button {
-  flex-shrink: 0;
-  white-space: nowrap;
+.definition-accordion__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  max-width: 100%;
 }
 
 .definition-accordion__toggle {
@@ -1003,6 +1007,50 @@ body {
 
 .random-placement__options label:not(.definition-checkbox) {
   width: 180px;
+}
+
+.random-placement__actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 0.65rem;
+  margin-top: 0.65rem;
+}
+
+.silence-stop-shortcut {
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 0.35rem;
+  max-width: 100%;
+  color: var(--color-muted-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.3;
+  cursor: pointer;
+}
+
+.definition-accordion__actions .silence-stop-shortcut,
+.random-placement__actions .silence-stop-shortcut {
+  flex-direction: row;
+  align-items: center;
+  color: var(--color-muted-text);
+  font-size: 0.78rem;
+  font-weight: 500;
+}
+
+.silence-stop-shortcut input {
+  flex: 0 0 auto;
+  width: 16px;
+  height: 16px;
+  min-height: 16px;
+  margin: 0;
+  accent-color: var(--color-primary);
+}
+
+.random-placement__actions .silence-stop-shortcut {
+  flex: 0 1 auto;
 }
 
 .settings-grid {

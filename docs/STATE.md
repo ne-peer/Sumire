@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-26
-- Phase: Stage 25 complete and owner UI-approved; Stage 26 specified, not implemented. Stage 24 native browser acceptance still pending
+- Phase: Stage 26 implementation complete; Stage 24–26 browser acceptance pending
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Stage 26 — silence-stop shortcut beside random placement (SPEC section 30); Stage 24 native dialog acceptance remains pending
+- Next task: Owner browser acceptance for Stage 26 and the previously pending Stage 24–25 checks
 
 ## Current decisions
 
@@ -34,6 +34,42 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Windows one-click launcher `Start-Sumire.cmd` was prepared for the repository root: first launch installs dependencies, then starts Vite on `127.0.0.1:5173` and opens the browser; if already running it only opens the browser. README documents it.
 - Stage 25 approved: move the definition editor above playback as a remembered accordion, collapsed on first use, shown only after audio load. Collapsed heading shows random placement on the right; expanded hides that button and keeps the existing inner button. Random defaults become 10–20 seconds. Replacement confirmation is skipped only for the exact untouched initial layout. No quick mode.
 - Stage 26 approved: add a subtle `無音区間はなるべく停止する` checkbox right of random placement in both collapsed heading and expanded inner action row; expanded action row becomes right-aligned. Checked exactly when silence threshold is -35 dB; checking sets -35, unchecking returns to automatic/null. No separate boolean.
+
+### 2026-12-26 Stage 26: Silence-stop shortcut beside random placement
+
+- Agent/tool: Copilot SDK in VS Code
+- Completed:
+  - Added the subtle checkbox beside the collapsed random-placement button and in the right-aligned expanded action row.
+  - Derived its checked state strictly from `settings.silenceThresholdDb === -35`; checking sets -35 dB and unchecking sets automatic/null.
+  - Reused the existing generator setting so persistence, project save, analysis/motion regeneration, and CSV export continue through the existing settings path.
+  - Updated the Japanese README.
+- Files changed:
+  - `README.md`
+  - `docs/STATE.md`
+  - `src/index.css`
+  - `src/ui/App.tsx`
+  - `src/ui/DefinitionEditor.tsx`
+  - `src/ui/silenceStopShortcut.test.ts`
+  - `src/ui/silenceStopShortcut.ts`
+- Tests run:
+  - `npm test`
+  - `npm run build`
+  - `git diff --check`
+- Test results:
+  - `npm test`: passed — 16 test files, 127 tests
+  - `npm run build`: passed — TypeScript check and Vite production build
+  - `git diff --check`: passed
+- Browser verification:
+  - Not performed. The accessible desktop browser window showed unrelated user content, and no Sumire app page was available through Computer Use.
+- Known issues / owner verification:
+  - Verify collapsed/expanded checkbox placement and styling, right alignment of the expanded action row, and narrow-width wrapping without overlap.
+  - Verify threshold synchronization both ways: only -35 dB is checked; checking overwrites another value; unchecking returns to automatic/empty; manual -35, another value, and clearing update the checkbox.
+  - Verify changing the threshold updates motion regeneration and CSV export without changing per-definition `silenceMoves`, placements, random settings, or analysis source.
+  - Stage 24 native file-dialog and Stage 25 accordion browser acceptance remain pending.
+- Decisions needing human confirmation:
+  - None.
+- Next recommended task:
+  - Complete the listed Stage 26 browser checks and pending Stage 24–25 acceptance, then choose the next task.
 
 ### 2026-12-26 Stage 25: Collapsible definition editor above playback
 
@@ -1011,7 +1047,7 @@ Known issues:
 
 ## Next recommended task
 
-Complete Stage 25 browser acceptance and the pending Stage 24 native browser checks, then select the next task.
+Complete Stage 26 browser acceptance and the pending Stage 24–25 browser checks, then select the next task.
 
 ## Handoff template
 
