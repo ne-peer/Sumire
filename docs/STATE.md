@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-26
-- Phase: Stage 26 implementation complete; Stage 24–26 browser acceptance pending
+- Phase: Stage 26 complete and owner-verified working; Stage 24 native browser acceptance still pending
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Owner browser acceptance for Stage 26 and the previously pending Stage 24–25 checks
+- Next task: Choose the next task after real use; Stage 24 native dialog acceptance remains pending
 
 ## Current decisions
 
@@ -60,16 +60,13 @@ This file is the handoff record for rotating AI coding agents. Read it before st
   - `npm run build`: passed — TypeScript check and Vite production build
   - `git diff --check`: passed
 - Browser verification:
-  - Not performed. The accessible desktop browser window showed unrelated user content, and no Sumire app page was available through Computer Use.
+  - Implementation agent could not access a Sumire page, but on 2026-12-26 the owner verified the shortcut works well.
 - Known issues / owner verification:
-  - Verify collapsed/expanded checkbox placement and styling, right alignment of the expanded action row, and narrow-width wrapping without overlap.
-  - Verify threshold synchronization both ways: only -35 dB is checked; checking overwrites another value; unchecking returns to automatic/empty; manual -35, another value, and clearing update the checkbox.
-  - Verify changing the threshold updates motion regeneration and CSV export without changing per-definition `silenceMoves`, placements, random settings, or analysis source.
-  - Stage 24 native file-dialog and Stage 25 accordion browser acceptance remain pending.
+  - Stage 24 native file-dialog acceptance remains pending.
 - Decisions needing human confirmation:
   - None.
 - Next recommended task:
-  - Complete the listed Stage 26 browser checks and pending Stage 24–25 acceptance, then choose the next task.
+  - Choose the next task after real use; complete Stage 24 native dialog acceptance when convenient.
 
 ### 2026-12-26 Stage 25: Collapsible definition editor above playback
 
