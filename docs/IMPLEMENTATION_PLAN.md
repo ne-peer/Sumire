@@ -629,6 +629,25 @@ Checkpoint: CSV and project save dialogs start beside the loaded audio in suppor
 
 Suggested commit: `feat: save exports beside audio file`
 
+## Stage 25: Collapsible definition editor above playback
+
+Goal: reduce the initially visible complexity by moving stimulation-block definitions above playback in a remembered accordion, while keeping random placement one click away.
+
+- Follow SPEC section 29. Do not add a quick mode.
+- Show the definition section only after audio analysis, above the playback section.
+- Accordion heading `刺激ブロック定義` with accessible toggle; collapsed on first use and expanded/collapsed state persisted in browser storage with collapsed fallback.
+- Expanded content is the existing definition editor, definition-file actions, and random-placement settings.
+- Preserve selected definition, pool checks, lengths, and duplicate option across collapse/reopen.
+- Collapsed: show `ランダム配置` to the right of the heading, executing with current settings. Expanded: hide heading button and keep the existing button below random settings.
+- Change random-placement default lengths to minimum 10 seconds, maximum 20 seconds; pool remains every non-stop definition checked by default.
+- Skip replacement confirmation only when placements exactly match the untouched initial layout by definition IDs/boundaries; otherwise keep confirmation. Undo remains available.
+- Add tests for accordion persistence/fallback, button visibility logic, 10/20 defaults, initial-layout detection, and confirmation decisions.
+- Update README and docs/STATE.md. Browser-check placement, reload persistence, collapsed/expanded buttons, preserved settings, first/second random confirmation behavior, Undo, and narrow layout.
+
+Checkpoint: definitions start collapsed above playback after first use, random placement remains available from the heading, expanded UI is unchanged in behavior, and only untouched initial placements skip replacement confirmation.
+
+Suggested commit: `feat: collapse definition editor above playback`
+
 ## First prompt for an implementation agent
 
 Use this prompt for Stage 1:
@@ -671,5 +690,6 @@ When using Antigravity on the free plan, prefer quota-efficient settings:
 - Stage 22 direction-colored curve: routine GUI/logic model; escalate for canvas performance issues.
 - Stage 23 frequency controls: stronger logic/GUI model; escalate for migration or motion-timer regressions.
 - Stage 24 save beside audio: stronger GUI/logic model; escalate for File System Access API typing, user-activation, or intake-handle association issues.
+- Stage 25 collapsible definition editor: routine GUI/logic model; escalate for layout/state-preservation regressions.
 
 Avoid Extra thinking unless a stage is blocked by a genuinely hard design or debugging problem. If a lower setting fails twice on the same issue, escalate one level rather than retrying repeatedly.

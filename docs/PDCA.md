@@ -222,3 +222,7 @@ Owner missed the existing definition export/import buttons, requested right alig
 ## 2026-12-26: Export location feedback
 
 Owner requested CSV/project output beside the loaded audio file, with `_yyyymmdd-hhmmss` appended after the suffix by default and an option to disable it for overwrite behavior. Ordinary browser downloads cannot know the audio path, and a file handle does not expose its parent directory for silent writing. The selected compromise is the Chromium save-dialog flow: retain the audio handle at intake and use it as `startIn`, accepting one save confirmation per export. Validate initial directory, cancellation, overwrite, timestamp on/off, and fallback in Stage 24.
+
+## 2026-12-26: Definition-editor complexity feedback
+
+Owner felt the many difficult settings made Sumire look hard to use. The response is presentation-only: move definitions above playback, collapse them by default with remembered state, and keep random placement available from the collapsed heading. Expanded behavior stays the same, editor state is preserved while collapsed, random length defaults become 10–20 seconds, and replacement confirmation is skipped only for the untouched initial layout. Validate that the first screen feels simpler without making definition editing or random settings harder to find.

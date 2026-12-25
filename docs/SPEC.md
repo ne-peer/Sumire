@@ -978,3 +978,34 @@ This section supersedes earlier ordinary-download behavior for CSV and project e
 - Unit tests cover timestamp formatting/naming for CSV and project, timestamp on/off, legacy setting default/validation, audio-handle association in mixed intake where practical, cancellation, write success/failure, and fallback selection.
 - Browser-check in Chrome or Edge: drag-and-drop audio, file-picker audio, save dialog initially opening beside the audio, suggested names, cancel, timestamp on/off, overwrite confirmation with timestamp off, and ordinary-download fallback when no handle/API is available.
 - Existing synchronous CSV regeneration/validation before export must remain intact.
+
+## 29. Collapsible definition editor above playback
+
+This section supersedes the previous placement of the stimulation-block definition editor and the previous random-placement minimum-length default. It does not add a quick mode.
+
+### 29.1 Placement and accordion behavior
+
+- After audio analysis is available, place the stimulation-block definition section above the playback section. Before audio is loaded, do not show the section.
+- The section heading row contains an accordion toggle labeled `刺激ブロック定義` with a clear open/close indicator. Use a real button with `aria-expanded` and `aria-controls`; do not nest the random-placement button inside the toggle.
+- The accordion is collapsed on first use. Persist the expanded/collapsed state in browser storage (for example `sumire.definition-editor-expanded.v1`) and restore it on later visits. Invalid or unavailable stored state falls back to collapsed. Do not include this UI state in project JSON.
+- Expanding reveals the existing definition list/editor, definition-file actions, and random-placement settings UI without changing their behavior.
+- Keep the editor mounted or otherwise preserve its local state while collapsed, including selected definition, random pool checks, minimum/maximum lengths, and duplicate option. Collapsing and reopening must not reset those values.
+
+### 29.2 Random-placement buttons and defaults
+
+- While collapsed, show a `ランダム配置` button to the right of the accordion heading. It executes random placement using the current pool and length/duplicate settings inside the accordion.
+- While expanded, hide the heading-row random-placement button and keep the existing random-placement execution button below the settings, preserving the top-to-bottom UI flow.
+- The random pool still defaults to every non-stop definition checked. Change the default minimum placement length from 5 seconds to 10 seconds; maximum remains 20 seconds. Existing range correction, remainder, no-consecutive-duplicate default, duplicate option, redraw, and Undo behavior remain.
+- If fewer than two pool definitions are selected, both random-placement buttons remain disabled with the existing explanation available in the expanded settings.
+
+### 29.3 Replacement confirmation
+
+- Skip the whole-placement replacement confirmation only while the current placements are still the untouched initial layout for the loaded audio: stop 20%, tease 20%, normal 20%, climax 20%, finish 10%, stop 10%, with the same definition IDs and boundaries produced by the default-layout generator.
+- In every other placement state, including after random placement, manual block editing, project restoration with non-initial placements, or reference conversion, show the existing confirmation before replacing all placements.
+- Determine this from placement definition IDs and boundaries, not from a one-time session flag. If placements are edited back to exactly the initial layout, confirmation may be skipped again. Definition-value edits alone do not make the placement layout non-initial.
+- Undo must still restore the previous placements after a no-confirmation first random placement.
+
+### 29.4 Acceptance
+
+- Tests cover persisted accordion state parsing/fallback, collapsed/expanded random-button visibility logic where practical, default 10/20 lengths, initial-layout detection, and confirmation required/skipped decisions.
+- Browser-check desktop and narrow widths: section above playback, collapsed first visit, state restored after reload, heading random button only while collapsed, inner random button while expanded, preserved pool/length state after collapse/reopen, no-confirmation first random placement, confirmation on the second, and Undo.

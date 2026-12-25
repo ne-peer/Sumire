@@ -5,10 +5,10 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 ## Current status
 
 - Date: 2026-12-26
-- Phase: Stage 24 implementation complete; native browser acceptance pending
+- Phase: Stage 24 complete and committed; Stage 25 specified, not implemented. Native Stage 24 browser acceptance still pending
 - Platform: local web app
 - Repository technical documents: English only; root README is Japanese user documentation
-- Next task: Owner verification of Stage 24 native file-picker/save-dialog flows in Chrome or Edge
+- Next task: Stage 25 — collapsible definition editor above playback (SPEC section 29); owner verification of Stage 24 native dialogs remains pending
 
 ## Current decisions
 
@@ -28,10 +28,11 @@ This file is the handoff record for rotating AI coding agents. Read it before st
 - Stage 23 approved: right-aligned definition file actions with primary export, drag reorder without up/down buttons, built-in full reset, rest frequency 0–100, reversal frequency 0–10 on all non-stop patterns, per-definition jitter toggles, four-pattern consolidation, legacy migration.
 - Generated speed curve direction colors approved: left green, right red, mixed pixel columns dark yellow, stopped gray/pale orange, reference pink unchanged; aggregate per pixel column for performance.
 - Design direction approved: pale-violet light theme only regardless of OS preference; no dark theme or switch. Preserve vertical workflow order and regroup only where spacious; keep block table/settings/output/statistics. Serif Sumire wordmark, pill primary actions, near-square editing controls, no dark blue or novelty clipped buttons. Optimize block colors and contrast for light surfaces without rewriting user-defined colors.
-- Stage 18 includes random placement: equal draw from multiple selected definitions, placement length range in whole seconds (default minimum 5, maximum 20; equal bounds are fixed length; editing one bound past the other automatically moves the other bound to match), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
+- Stage 18 includes random placement: equal draw from multiple selected definitions, placement length range in whole seconds (default minimum 10, maximum 20; equal bounds are fixed length; editing one bound past the other automatically moves the other bound to match), whole-waveform replacement after confirmation, final remainder retained, no consecutive duplicate by default, allow-duplicates option, disabled below two selections, Undo, and redraw on repeated execution.
 - Stage 24 approved: CSV/project export uses a save dialog starting in the loaded audio directory when File System Access API and an audio handle are available. Timestamp filename setting defaults on and can be turned off for legacy names/overwrite confirmation. Ordinary download remains the unsupported/no-handle fallback; definition export is unchanged.
 - Random-placement pool defaults to every non-stop definition checked. Newly added/imported non-stop definitions join the pool; user-unchecked existing definitions stay unchecked.
 - Windows one-click launcher `Start-Sumire.cmd` was prepared for the repository root: first launch installs dependencies, then starts Vite on `127.0.0.1:5173` and opens the browser; if already running it only opens the browser. README documents it.
+- Stage 25 approved: move the definition editor above playback as a remembered accordion, collapsed on first use, shown only after audio load. Collapsed heading shows random placement on the right; expanded hides that button and keeps the existing inner button. Random defaults become 10–20 seconds. Replacement confirmation is skipped only for the exact untouched initial layout. No quick mode.
 
 ### 2026-12-26 Stage 24: Save CSV and project beside the audio file
 
